@@ -5,6 +5,8 @@ import {
   diapers,
   feedings,
   files,
+  foodTrials,
+  foods,
   measurements,
   milestones,
   reminderCompletions,
@@ -234,6 +236,127 @@ describe('feedings', () => {
     expect(
       (await feedings.listInRange(child.id, { from: at(2026, 5, 13), to: at(2026, 5, 14) })).map((feeding) => feeding.id),
     ).toEqual([today.id])
+  })
+})
+
+describe('foods', () => {
+  beforeEach(clearDatabase)
+
+  it('listAll сортирует по алфавиту по-русски', async () => {
+    await foods.addIfMissing({ name: 'Яблоко', category: 'Фрукты' })
+    await foods.addIfMissing({ name: 'Груша', category: 'Фрукты' })
+    await foods.addIfMissing({ name: 'Абрикос', category: 'Фрукты' })
+
+    const names = (await foods.listAll()).map((food) => food.name)
+
+    expect(names).toEqual(['Абрикос', 'Груша', 'Яблоко'])
+  })
+
+  it('addIfMissing подчищает пробелы, но сохраняет регистр', async () => {
+    const food = await foods.addIfMissing({ name: '  Кабачок  ', category: 'Овощи' })
+
+    expect(food.name).toBe('Кабачок')
+    expect(food.category).toBe('Овощи')
+    expect(food.deletedAt).toBeNull()
+  })
+
+  it('addIfMissing не создаёт дубли: регистр, ё и пробелы не важны', async () => {
+    const first = await foods.addIfMissing({ name: 'Тыква', category: 'Овощи' })
+    const sameUpper = await foods.addIfMissing({ name: 'тыква' })
+    const sameYo = await foods.addIfMissing({ name: 'Тыква ', category: null })
+    const sameSpaces = await foods.addIfMissing({ name: '  Тыква' })
+
+    expect(sameUpper.id).toBe(first.id)
+    expect(sameYo.id).toBe(first.id)
+    expect(sameSpaces.id).toBe(first.id)
+    expect(await foods.listAll()).toHaveLength(1)
+    // Категория существующей записи не переписывается.
+    expect(sameUpper.category).toBe('Овощи')
+  })
+
+  it('findByName находит без учёта регистра и ё', async () => {
+    await foods.addIfMissing({ name: 'Свёкла', category: 'Овощи' })
+
+    expect((await foods.findByName('свекла'))?.name).toBe('Свёкла')
+    expect((await foods.findByName('  Свёкла '))?.name).toBe('Свёкла')
+    expect(await foods.findByName('Морковь')).toBeUndefined()
+    expect(await foods.findByName('   ')).toBeUndefined()
+  })
+
+  it('ensureSeeded досыпает отсутствующие и повторяется без дублей', async () => {
+    const seed = [
+      { id: 'food-test-01', name: 'Кабачок', category: 'Овощи' },
+      { id: 'food-test-02', name: 'Груша', category: 'Фрукты' },
+    ]
+
+    await foods.ensureSeeded(seed)
+    await foods.ensureSeeded(seed)
+
+    const list = await foods.listAll()
+    expect(list).toHaveLength(2)
+    // listAll отдаёт по алфавиту: «Груша» раньше «Кабачка».
+    expect(list.map((food) => food.id)).toEqual(['food-test-02', 'food-test-01'])
+  })
+
+  it('ensureSeeded не трогает свои и чужие записи, досыпая только недостающее', async () => {
+    await foods.ensureSeeded([{ id: 'food-test-01', name: 'Кабачок', category: 'Овощи' }])
+    const own = await foods.addIfMissing({ name: 'Свой продукт' })
+
+    await foods.ensureSeeded([
+      { id: 'food-test-01', name: 'Кабачок (обновлённый)', category: 'Овощи' },
+      { id: 'food-test-02', name: 'Груша', category: 'Фрукты' },
+    ])
+
+    const list = await foods.listAll()
+    expect(list).toHaveLength(3)
+    // Уже существующий сид не переписывается, даже если данные в сиде изменились.
+    expect(list.find((food) => food.id === 'food-test-01')?.name).toBe('Кабачок')
+    expect((await foods.get(own.id))?.name).toBe('Свой продукт')
+  })
+})
+
+describe('foodTrials', () => {
+  beforeEach(clearDatabase)
+
+  it('markTried ставит отметку «сейчас», повторный вызов не создаёт дубль', async () => {
+    await foods.addIfMissing({ name: 'Кабачок', category: 'Овощи' })
+    const food = (await foods.findByName('Кабачок'))!
+
+    const first = await foodTrials.markTried('child-1', food.id)
+    const second = await foodTrials.markTried('child-1', food.id)
+
+    expect(second.id).toBe(first.id)
+    expect(first.childId).toBe('child-1')
+    expect(first.reaction).toBeNull()
+    expect(first.deletedAt).toBeNull()
+    expect(Date.now() - first.triedAt.getTime()).toBeLessThan(5000)
+    expect(await foodTrials.listByChild('child-1')).toHaveLength(1)
+  })
+
+  it('отметки разных детей и продуктов не смешиваются', async () => {
+    const zucchini = await foods.addIfMissing({ name: 'Кабачок', category: 'Овощи' })
+    const pear = await foods.addIfMissing({ name: 'Груша', category: 'Фрукты' })
+    const sonya = await foodTrials.markTried('child-1', zucchini.id)
+    const misha = await foodTrials.markTried('child-2', pear.id)
+
+    expect((await foodTrials.listByChild('child-1')).map((trial) => trial.id)).toEqual([sonya.id])
+    expect((await foodTrials.listByChild('child-2')).map((trial) => trial.id)).toEqual([misha.id])
+    expect(await foodTrials.forChildFood('child-1', pear.id)).toBeUndefined()
+  })
+
+  it('unmarkTried снимает отметку мягко и повторно не ошибается', async () => {
+    const food = await foods.addIfMissing({ name: 'Кабачок', category: 'Овощи' })
+    const trial = await foodTrials.markTried('child-1', food.id)
+
+    await foodTrials.unmarkTried('child-1', food.id)
+    expect(await foodTrials.listByChild('child-1')).toEqual([])
+    expect((await db.foodTrials.get(trial.id))?.deletedAt).toBeInstanceOf(Date)
+
+    // Снятие без отметки и повторное снятие — не ошибка.
+    await expect(foodTrials.unmarkTried('child-1', food.id)).resolves.toBeUndefined()
+    // После снятия можно отметить заново — создаётся новая отметка.
+    const again = await foodTrials.markTried('child-1', food.id)
+    expect(again.id).not.toBe(trial.id)
   })
 })
 

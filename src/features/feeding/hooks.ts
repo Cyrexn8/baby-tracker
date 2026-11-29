@@ -1,6 +1,12 @@
-import { feedings } from '../../lib/repositories'
+import { feedings, foods } from '../../lib/repositories'
 import { useLive } from '../../lib/hooks/useLive'
 import { DEFAULT_DAY_START_HOUR, type DayKey, type TimeRange } from '../../lib/time/day'
+
+/** Каталог продуктов прикорма — по алфавиту. */
+export function useFoods() {
+  const { data, loading, error } = useLive(() => foods.listAll(), [])
+  return { foods: data ?? [], loading, error }
+}
 
 /** Кормления, начавшиеся в указанном «дне малыша». */
 export function useDayFeedings(

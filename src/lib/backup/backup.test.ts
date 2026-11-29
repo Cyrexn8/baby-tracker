@@ -15,6 +15,8 @@ import {
   diapers,
   feedings,
   files,
+  foodTrials,
+  foods,
   measurements,
   milestones,
   reminderCompletions,
@@ -129,10 +131,47 @@ describe('parseBackup', () => {
       diapers: 1,
       measurements: 1,
       milestones: 1,
+      foods: 0,
+      foodTrials: 0,
       reminders: 1,
       reminderCompletions: 1,
       files: 1,
     })
+  })
+
+  it('таблицы продуктов и ручных отметок попадают в копию и восстанавливаются', async () => {
+    await seedEverything()
+    const food = await foods.addIfMissing({ name: 'Кабачок', category: 'Овощи' })
+    const child = (await childProfiles.list())[0]!
+    await foodTrials.markTried(child.id, food.id)
+    const text = await buildBackup()
+    await clearDatabase()
+
+    const summary = await importBackup(text)
+
+    expect(summary.added).toBe(ROW_COUNT + 2)
+    expect(summary.tables.foods).toEqual({ added: 1, updated: 0, skipped: 0 })
+    expect(summary.tables.foodTrials).toEqual({ added: 1, updated: 0, skipped: 0 })
+    const list = await foods.listAll()
+    expect(list).toHaveLength(1)
+    expect(list[0]).toMatchObject({ name: 'Кабачок', category: 'Овощи', deletedAt: null })
+    // Отметка восстановилась с датой как Date.
+    const trials = await foodTrials.listByChild(child.id)
+    expect(trials).toHaveLength(1)
+    expect(trials[0]?.foodId).toBe(food.id)
+    expect(trials[0]?.triedAt).toBeInstanceOf(Date)
+  })
+
+  it('читает копию без таблиц продуктов — до их появления в приложении', async () => {
+    await seedEverything()
+    const payload = JSON.parse(await buildBackup())
+    delete payload.data.foods
+    delete payload.data.foodTrials
+
+    const parsed = parseBackup(JSON.stringify(payload))
+
+    expect(parsed.counts.foods).toBe(0)
+    expect(parsed.counts.foodTrials).toBe(0)
   })
 
   it('отбрасывает не-JSON', () => {

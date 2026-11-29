@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { FeedingFormSheet } from './FeedingFormSheet'
-import { feedings } from '../../lib/repositories'
+import { feedings, foods } from '../../lib/repositories'
 import { parseDateTimeInputValue } from '../../lib/time/format'
 import { clearDatabase } from '../../test/helpers'
 
@@ -76,6 +76,31 @@ describe('FeedingFormSheet', () => {
     expect(rows[0]?.type).toBe('solid')
     expect(rows[0]?.food).toBe('Кабачок')
     expect(rows[0]?.reaction).toBe('liked')
+  })
+
+  it('прикорм: выбор продукта из списка подставляет блюдо и сохраняется', async () => {
+    await foods.addIfMissing({ name: 'Кабачок', category: 'Овощи' })
+    await foods.addIfMissing({ name: 'Груша', category: 'Фрукты' })
+    render(<FeedingFormSheet open onClose={() => {}} childId={CHILD_ID} type="solid" />)
+    const user = userEvent.setup()
+
+    // Клик по полю открывает список, клик по продукту подставляет название.
+    await user.click(screen.getByLabelText(/Блюдо/))
+    await user.click(await screen.findByRole('button', { name: /Кабачок/ }))
+
+    expect(screen.getByLabelText(/Блюдо/)).toHaveValue('Кабачок')
+    expect(screen.queryByRole('list', { name: 'Список продуктов' })).toBeNull()
+
+    setTime(/Начало/, '2026-01-10T12:00')
+    await user.click(screen.getByRole('button', { name: 'Добавить' }))
+
+    const rows = await waitFor(async () => {
+      const list = await feedings.listByChild(CHILD_ID)
+      expect(list).toHaveLength(1)
+      return list
+    })
+    expect(rows[0]?.type).toBe('solid')
+    expect(rows[0]?.food).toBe('Кабачок')
   })
 
   it('грудь: не принимает конец раньше начала', async () => {

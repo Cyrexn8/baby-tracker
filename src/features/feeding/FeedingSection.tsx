@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { toast } from 'sonner'
-import { CalendarClock } from 'lucide-react'
+import { CalendarClock, Carrot } from 'lucide-react'
+import { useNavigate } from 'react-router'
 import type { Feeding, FeedingType } from '../../lib/db/schema'
 import { feedings, type FeedingInput } from '../../lib/repositories'
 import { useSettings } from '../../lib/settings/SettingsProvider'
@@ -20,6 +21,7 @@ import { FeedingList } from './FeedingList'
 import { FeedingFormSheet } from './FeedingFormSheet'
 import { feedingCountLabel, FEEDING_TYPES, FEEDING_TYPE_TITLES } from './feedingLabels'
 import { useDayFeedings, useRunningFeeding } from './hooks'
+import { ROUTES } from '../../app/nav'
 
 export interface FeedingSectionProps {
   childId: string
@@ -44,6 +46,7 @@ interface EditorState {
  */
 export function FeedingSection({ childId }: FeedingSectionProps) {
   const { settings, set } = useSettings()
+  const navigate = useNavigate()
   const { today, dayStartHour } = useTodayKey()
   const { feedings: dayFeedings, loading } = useDayFeedings(childId, today, dayStartHour)
   const { feeding: running, loading: runningLoading } = useRunningFeeding(childId)
@@ -146,6 +149,14 @@ export function FeedingSection({ childId }: FeedingSectionProps) {
         )
       ) : (
         <FeedingQuickAdd childId={childId} type={tab} onOpenForm={openForm} />
+      )}
+
+      {/* С вкладки прикорма — к списку «что пробовал, а что нет». */}
+      {tab === 'solid' && (
+        <Button variant="secondary" className="w-full" onClick={() => navigate(ROUTES.foods)}>
+          <Carrot className="h-4 w-4" aria-hidden="true" />
+          Что уже пробовал?
+        </Button>
       )}
 
       {/* Другое время доступно на любой вкладке, даже пока идёт таймер груди. */}

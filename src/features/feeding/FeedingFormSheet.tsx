@@ -12,6 +12,8 @@ import { Input, Textarea } from '../../components/ui/Input'
 import { SegmentedControl } from '../../components/ui/SegmentedControl'
 import { FEEDING_SIDES, FEEDING_TYPE_TITLES, REACTION_LABELS, SIDE_TITLES } from './feedingLabels'
 import { feedingFormSchema, type FeedingFormValues } from './feedingFormSchema'
+import { FoodPicker } from './FoodPicker'
+import { useFoods } from './hooks'
 
 export interface FeedingFormSheetProps {
   open: boolean
@@ -117,6 +119,8 @@ function FeedingForm({ childId, type, feeding, endPreset, onClose }: FeedingForm
 
   const selectedSide = watch('side')
   const selectedReaction = watch('reaction')
+  const foodValue = watch('food')
+  const { foods } = useFoods()
 
   const handleSubmitValues = async (values: FeedingFormValues) => {
     // Дата хранится в базе как Date, объём — числом: форма держит строки.
@@ -217,8 +221,18 @@ function FeedingForm({ childId, type, feeding, endPreset, onClose }: FeedingForm
 
       {type === 'solid' && (
         <>
-          <Field label="Блюдо" error={errors.food?.message}>
-            {(control) => <Input {...control} {...register('food')} placeholder="Кабачок, каша…" maxLength={80} />}
+          <Field label="Блюдо" error={errors.food?.message} hint="Выберите из списка или впишите своё">
+            {(control) => (
+              <FoodPicker
+                {...control}
+                {...register('food')}
+                foods={foods}
+                value={foodValue}
+                onPick={(name) => setValue('food', name, { shouldValidate: true, shouldDirty: true })}
+                placeholder="Кабачок, каша…"
+                maxLength={80}
+              />
+            )}
           </Field>
 
           <Field label="Реакция" optional hint="Можно не отмечать — и выбрать позже в списке">

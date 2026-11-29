@@ -22,6 +22,8 @@ export const BACKUP_TABLES = [
   'diapers',
   'measurements',
   'milestones',
+  'foods',
+  'foodTrials',
   'reminders',
   'reminderCompletions',
   'files',
@@ -52,6 +54,7 @@ const DATE_KEYS = new Set([
   'dueAt',
   'doneAt',
   'snoozedUntil',
+  'triedAt',
 ])
 const ISO_DATETIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?(Z|[+-]\d{2}:\d{2})$/
 
@@ -66,7 +69,7 @@ async function live<T extends BaseEntity>(table: Table<T, string>): Promise<T[]>
 
 /** Собирает содержимое резервной копии из базы. Настройки устройства не входят. */
 export async function buildBackup(): Promise<string> {
-  const [children, sleepSessions, feedings, diapers, measurements, milestones, reminders, reminderCompletions, files] =
+  const [children, sleepSessions, feedings, diapers, measurements, milestones, foods, foodTrials, reminders, reminderCompletions, files] =
     await Promise.all([
       live(db.children),
       live(db.sleepSessions),
@@ -74,6 +77,8 @@ export async function buildBackup(): Promise<string> {
       live(db.diapers),
       live(db.measurements),
       live(db.milestones),
+      live(db.foods),
+      live(db.foodTrials),
       live(db.reminders),
       live(db.reminderCompletions),
       live(db.files),
@@ -91,6 +96,8 @@ export async function buildBackup(): Promise<string> {
       diapers,
       measurements,
       milestones,
+      foods,
+      foodTrials,
       reminders,
       reminderCompletions,
       files: files.map((file) => ({
@@ -149,6 +156,8 @@ export function parseBackup(text: string): ParsedBackup {
     diapers: source.diapers,
     measurements: source.measurements,
     milestones: source.milestones,
+    foods: source.foods,
+    foodTrials: source.foodTrials,
     reminders: source.reminders,
     reminderCompletions: source.reminderCompletions,
     files,
@@ -196,6 +205,8 @@ export async function importBackup(text: string): Promise<ImportSummary> {
     await merge(db.diapers, data.diapers, 'diapers', tables)
     await merge(db.measurements, data.measurements, 'measurements', tables)
     await merge(db.milestones, data.milestones, 'milestones', tables)
+    await merge(db.foods, data.foods, 'foods', tables)
+    await merge(db.foodTrials, data.foodTrials, 'foodTrials', tables)
     await merge(db.reminders, data.reminders, 'reminders', tables)
     await merge(db.reminderCompletions, data.reminderCompletions, 'reminderCompletions', tables)
     await merge(db.files, data.files, 'files', tables)

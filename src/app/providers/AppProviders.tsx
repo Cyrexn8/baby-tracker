@@ -1,8 +1,10 @@
 import type { ReactNode } from 'react'
+import { useEffect } from 'react'
 import { Toaster } from 'sonner'
 import { SettingsProvider, useSettings } from '../../lib/settings/SettingsProvider'
 import { ReminderProvider } from '../../lib/reminders/ReminderProvider'
 import { resolveTheme } from '../../lib/theme'
+import { ensureFoodsSeeded } from '../../features/feeding/foodCatalog'
 
 function ThemedToaster() {
   const { settings } = useSettings()
@@ -23,6 +25,13 @@ function ThemedToaster() {
 
 /** Общие поставщики данных: настройки, напоминания, всплывающие сообщения. */
 export function AppProviders({ children }: { children: ReactNode }) {
+  // Каталог продуктов досыпается при каждом запуске: сид идемпотентный.
+  useEffect(() => {
+    ensureFoodsSeeded().catch((error: unknown) => {
+      console.error(error)
+    })
+  }, [])
+
   return (
     <SettingsProvider>
       <ReminderProvider>

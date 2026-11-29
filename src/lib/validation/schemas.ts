@@ -3,6 +3,8 @@ import type {
   Child,
   Diaper,
   Feeding,
+  Food,
+  FoodTrial,
   Measurement,
   Milestone,
   Reminder,
@@ -89,6 +91,20 @@ export const milestoneSchema: z.ZodType<Milestone> = z.object({
   photoId: uuid.nullable(),
 })
 
+export const foodSchema: z.ZodType<Food> = z.object({
+  ...baseShape,
+  name: notBlank.max(120),
+  category: z.string().nullable(),
+})
+
+export const foodTrialSchema: z.ZodType<FoodTrial> = z.object({
+  ...baseShape,
+  childId: uuid,
+  foodId: uuid,
+  triedAt: z.date(),
+  reaction: z.enum(['liked', 'neutral', 'refused']).nullable(),
+})
+
 export const reminderRuleSchema: z.ZodType<ReminderRule> = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('once'), at: z.date() }),
   z.object({ kind: z.literal('daily'), time: timeOfDay }),
@@ -130,7 +146,8 @@ export const exportedFileSchema: z.ZodType<Omit<StoredFile, 'data'> & { dataBase
   dataBase64: z.string(),
 })
 
-/** Резервная копия целиком. */
+/** Резервная копия целиком. Таблицы продуктов и ручных отметок появились позже
+ * остальных, поэтому в старых копиях их нет — читаем их, подставляя пустые списки. */
 export const backupSchema = z.object({
   format: z.literal('baby-tracker-backup'),
   version: z.number().int().positive(),
@@ -142,6 +159,8 @@ export const backupSchema = z.object({
     diapers: z.array(diaperSchema),
     measurements: z.array(measurementSchema),
     milestones: z.array(milestoneSchema),
+    foods: z.array(foodSchema).default([]),
+    foodTrials: z.array(foodTrialSchema).default([]),
     reminders: z.array(reminderSchema),
     reminderCompletions: z.array(reminderCompletionSchema),
     files: z.array(exportedFileSchema),

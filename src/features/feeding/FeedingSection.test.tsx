@@ -1,5 +1,6 @@
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { SettingsProvider } from '../../lib/settings/SettingsProvider'
 import { FeedingSection } from './FeedingSection'
@@ -9,12 +10,15 @@ import { clearDatabase, HOUR_MS, MINUTE_MS } from '../../test/helpers'
 
 const CHILD_ID = 'child-1'
 
-// Раздел читает настройки (вкладка кормления, час начала дня), поэтому нужен поставщик настроек.
+// Раздел читает настройки (вкладка кормления, час начала дня) и ходит по маршрутам,
+// поэтому нужны поставщик настроек и роутер.
 function renderSection() {
   return render(
-    <SettingsProvider>
-      <FeedingSection childId={CHILD_ID} />
-    </SettingsProvider>,
+    <MemoryRouter>
+      <SettingsProvider>
+        <FeedingSection childId={CHILD_ID} />
+      </SettingsProvider>
+    </MemoryRouter>,
   )
 }
 

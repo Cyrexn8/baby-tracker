@@ -3,6 +3,8 @@ import type {
   Child,
   Diaper,
   Feeding,
+  Food,
+  FoodTrial,
   Measurement,
   Milestone,
   Reminder,
@@ -24,6 +26,8 @@ export class BabyTrackerDB extends Dexie {
   children!: Table<Child, string>
   sleepSessions!: Table<SleepSession, string>
   feedings!: Table<Feeding, string>
+  foods!: Table<Food, string>
+  foodTrials!: Table<FoodTrial, string>
   diapers!: Table<Diaper, string>
   measurements!: Table<Measurement, string>
   milestones!: Table<Milestone, string>
@@ -46,6 +50,15 @@ export class BabyTrackerDB extends Dexie {
       reminders: 'id, childId, active, deletedAt',
       reminderCompletions: 'id, reminderId, [reminderId+dueAt]',
       settings: 'key',
+    })
+    // Версия 2: список продуктов прикорма. Ранее сохранённые базы доедут
+    // миграцией Dexie — старые таблицы не трогаем.
+    this.version(2).stores({
+      foods: 'id, name, deletedAt',
+    })
+    // Версия 3: ручные отметки «уже пробовал» на странице «Продукты».
+    this.version(3).stores({
+      foodTrials: 'id, childId, foodId, deletedAt',
     })
   }
 }

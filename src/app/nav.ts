@@ -7,6 +7,7 @@ export const ROUTES = {
   growth: '/growth',
   milestones: '/milestones',
   reminders: '/reminders',
+  foods: '/foods',
   settings: '/settings',
   welcome: '/welcome',
 } as const

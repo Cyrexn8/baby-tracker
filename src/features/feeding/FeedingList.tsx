@@ -9,6 +9,7 @@ import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
 import { EmptyState } from '../../components/ui/EmptyState'
 import { SkeletonList } from '../../components/ui/SkeletonList'
 import { feedingRowText, FEEDING_TYPE_TITLES } from './feedingLabels'
+import { foodEmoji } from './foodEmoji'
 
 export interface FeedingListProps {
   /** Кормления дня, новые сверху: так их отдаёт useDayFeedings. */
@@ -65,7 +66,15 @@ export function FeedingList({ feedings: dayFeedings, loading, now, onEdit }: Fee
                 {start}
               </time>
               <div className="min-w-0 flex-1">
-                <p className="truncate font-semibold text-cat-feeding">{feedingRowText(feeding, now)}</p>
+                <p className="truncate font-semibold text-cat-feeding">
+                  {/* Значок продукта у прикорма; скрыт от скринридера, название и так читается. */}
+                  {feeding.type === 'solid' && (
+                    <span aria-hidden="true" className="mr-1">
+                      {foodEmoji(feeding.food ?? '', null)}
+                    </span>
+                  )}
+                  {feedingRowText(feeding, now)}
+                </p>
                 {feeding.note && <p className="truncate text-xs text-fg-muted">{feeding.note}</p>}
               </div>
               {/* У кнопок только значок, поэтому подпись для скринридеров — через aria-label. */}

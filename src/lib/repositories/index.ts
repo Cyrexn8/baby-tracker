@@ -10,6 +10,14 @@ export type { EntityRepository, EntityPatch, NewEntity } from './base'
 export { childProfiles, type ChildRepository, type ChildInput } from './children'
 export { sleepSessions, type SleepRepository, type SleepSessionInput } from './sleep'
 export { feedings, type FeedingRepository, type FeedingInput } from './feeding'
+export {
+  foods,
+  normalizeFoodName,
+  type FoodRepository,
+  type FoodInput,
+  type FoodSeed,
+} from './foods'
+export { foodTrials, type FoodTrialRepository } from './foodTrials'
 export { diapers, type DiaperRepository, type DiaperInput } from './diaper'
 export { measurements, type MeasurementRepository, type MeasurementInput } from './measurement'
 export { milestones, type MilestoneRepository, type MilestoneInput } from './milestone'

@@ -54,6 +54,28 @@ export interface Feeding extends ChildEntity {
   note: string
 }
 
+/**
+ * Продукт из списка прикорма. Каталог общий для всех детей: пробовал ли ребёнок
+ * продукт, видно по его записям кормлений. Список редактируемый — со временем
+ * тестовые позиции заменятся полным каталогом.
+ */
+export interface Food extends BaseEntity {
+  name: string
+  /** Группа продукта («Овощи», «Каши»…) — `null`, если не отнесена. */
+  category: string | null
+}
+
+/**
+ * Ручная отметка «уже пробовал» — без записи кормления: родитель отметил продукт
+ * на странице «Продукты». Записи прикорма в статус «пробовал» и так дают продукт.
+ */
+export interface FoodTrial extends ChildEntity {
+  foodId: string
+  /** Момент отметки. */
+  triedAt: Date
+  reaction: FeedingReaction | null
+}
+
 export type DiaperType = 'pee' | 'poop' | 'both'
 
 export interface Diaper extends ChildEntity {

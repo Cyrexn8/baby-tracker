@@ -8,6 +8,7 @@ import { useActiveChild } from '../features/child/hooks'
 import { GrowthPage } from '../features/growth/GrowthPage'
 import { MilestonesPage } from '../features/milestones/MilestonesPage'
 import { RemindersPage } from '../features/reminders/RemindersPage'
+import { FoodsPage } from '../features/foods/FoodsPage'
 import { HistoryPage } from '../features/history/HistoryPage'
 
 /**
@@ -24,6 +25,11 @@ function MilestonesPageRoute() {
   return <MilestonesPage childId={child?.id ?? null} birthDate={child?.birthDate ?? null} />
 }
 
+function FoodsPageRoute() {
+  const { child } = useActiveChild()
+  return <FoodsPage childId={child?.id ?? null} />
+}
+
 export const router = createBrowserRouter(
   [
     {
@@ -37,6 +43,7 @@ export const router = createBrowserRouter(
             { path: ROUTES.history, element: <HistoryPage /> },
             { path: ROUTES.growth, element: <GrowthPageRoute /> },
             { path: ROUTES.milestones, element: <MilestonesPageRoute /> },
+            { path: ROUTES.foods, element: <FoodsPageRoute /> },
             { path: ROUTES.reminders, element: <RemindersPage /> },
             { path: ROUTES.settings, element: <SettingsPage /> },
           ],
