@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { AuthRetryableFetchError } from '@supabase/supabase-js'
-import { getClient, resetClientCache } from './client'
+import { env, getClient, resetClientCache } from './client'
 import { SyncError, toSyncError } from './errors'
 
 /** Подделка AuthApiError: проверка в toSyncError идёт по форме, а не по классу. */
@@ -80,6 +80,28 @@ describe('toSyncError', () => {
   it('без текста сервера — общий текст', () => {
     expect(toSyncError({ status: 500 }).message).toBe('Сервер вернул ошибку')
     expect(toSyncError('что-то сломалось').kind).toBe('rejected')
+  })
+})
+
+describe('env', () => {
+  it('срезает пробелы и переносы по краям значения', () => {
+    // Секрет на GitHub можно сохранить вместе с переносом строки в конце.
+    vi.stubEnv('VITE_SUPABASE_ANON_KEY', '\nsb_publishable_test \n')
+    vi.stubEnv('VITE_SUPABASE_URL', ' https://example.supabase.co\n')
+
+    expect(env('VITE_SUPABASE_ANON_KEY')).toBe('sb_publishable_test')
+    expect(env('VITE_SUPABASE_URL')).toBe('https://example.supabase.co')
+    vi.unstubAllEnvs()
+  })
+
+  it('значение из одних пробелов и незаданную переменную читает как пустые', () => {
+    vi.stubEnv('VITE_SUPABASE_ANON_KEY', ' \n ')
+    vi.stubEnv('VITE_SUPABASE_URL', '')
+
+    expect(env('VITE_SUPABASE_ANON_KEY')).toBe(undefined)
+    expect(env('VITE_SUPABASE_URL')).toBe(undefined)
+    expect(env('VITE_SUPABASE_NOT_SET')).toBe(undefined)
+    vi.unstubAllEnvs()
   })
 })
 

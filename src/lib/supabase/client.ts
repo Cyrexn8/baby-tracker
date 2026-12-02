@@ -17,9 +17,13 @@ const PAGE_SIZE = 1000
 const PUSH_CHUNK = 200
 
 /** URL проекта из .env.local; пусто — синхронизация выключена. */
-function env(name: string): string | undefined {
+export function env(name: string): string | undefined {
   const value = import.meta.env[name]
-  return typeof value === 'string' && value !== '' ? value : undefined
+  if (typeof value !== 'string') return undefined
+  // Секрет на GitHub легко сохранить вместе с переносом строки в конце: клиент
+  // отправил бы ключ как есть, и сервер отклонил бы каждый запрос.
+  const trimmed = value.trim()
+  return trimmed !== '' ? trimmed : undefined
 }
 
 let cachedClient: SupabaseClient | null | undefined
