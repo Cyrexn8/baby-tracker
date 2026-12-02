@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { useEffect } from 'react'
 import { Toaster } from 'sonner'
+import { SyncProvider } from '../../lib/sync/SyncProvider'
 import { SettingsProvider, useSettings } from '../../lib/settings/SettingsProvider'
 import { ReminderProvider } from '../../lib/reminders/ReminderProvider'
 import { resolveTheme } from '../../lib/theme'
@@ -33,11 +34,13 @@ export function AppProviders({ children }: { children: ReactNode }) {
   }, [])
 
   return (
-    <SettingsProvider>
-      <ReminderProvider>
-        {children}
-        <ThemedToaster />
-      </ReminderProvider>
-    </SettingsProvider>
+    <SyncProvider>
+      <SettingsProvider>
+        <ReminderProvider>
+          {children}
+          <ThemedToaster />
+        </ReminderProvider>
+      </SettingsProvider>
+    </SyncProvider>
   )
 }

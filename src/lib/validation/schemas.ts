@@ -27,6 +27,8 @@ const uuid = z.uuid()
 const dayKey = z.string().refine(isDayKey, 'Ожидается дата в формате ГГГГ-ММ-ДД')
 const timeOfDay = z.string().regex(/^\d{2}:\d{2}$/, 'Ожидается время в формате ЧЧ:ММ')
 const notBlank = z.string().trim().min(1, 'Не может быть пустым')
+/** Идентификатор продукта: у сид-каталога id вида «food-test-01», не uuid. */
+const foodIdString = notBlank.max(64)
 
 const baseShape = {
   id: uuid,
@@ -93,6 +95,7 @@ export const milestoneSchema: z.ZodType<Milestone> = z.object({
 
 export const foodSchema: z.ZodType<Food> = z.object({
   ...baseShape,
+  id: foodIdString,
   name: notBlank.max(120),
   category: z.string().nullable(),
 })
@@ -100,7 +103,7 @@ export const foodSchema: z.ZodType<Food> = z.object({
 export const foodTrialSchema: z.ZodType<FoodTrial> = z.object({
   ...baseShape,
   childId: uuid,
-  foodId: uuid,
+  foodId: foodIdString,
   triedAt: z.date(),
   reaction: z.enum(['liked', 'neutral', 'refused']).nullable(),
 })
@@ -144,6 +147,14 @@ export const exportedFileSchema: z.ZodType<Omit<StoredFile, 'data'> & { dataBase
   name: z.string(),
   mimeType: z.string(),
   dataBase64: z.string(),
+})
+
+/** Файл в живом виде: байты — как в базе (ArrayBuffer). Нужен движку синхронизации. */
+export const storedFileSchema: z.ZodType<StoredFile> = z.object({
+  ...baseShape,
+  name: z.string(),
+  mimeType: z.string(),
+  data: z.instanceof(ArrayBuffer),
 })
 
 /** Резервная копия целиком. Таблицы продуктов и ручных отметок появились позже

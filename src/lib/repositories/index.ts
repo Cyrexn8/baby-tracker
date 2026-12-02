@@ -28,3 +28,4 @@ export {
   type ReminderCompletionRepository,
 } from './reminderCompletions'
 export { settingsRepository, type Settings } from './settings'
+export { syncStateRepository, type SyncState } from './syncState'

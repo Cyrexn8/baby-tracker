@@ -30,9 +30,13 @@ jobs:
       - run: npm test
       - run: npm run build
         env:
-          # Подпатий проекта на github.io. Из него в vite.config.ts собираются base,
+          # Подпуть проекта на github.io. Из него в vite.config.ts собираются base,
           # манифест PWA и basename роутера. На тесты не влияет: шаг выше идёт без него.
           BASE_PATH: /baby-tracker
+          # Проект Supabase для аккаунта и синхронизации (секреты репозитория).
+          # Без них сборка проходит, а синхронизация в приложении выключена.
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
       - run: node scripts/generate-404.mjs dist "$BASE_PATH"
         env:
           BASE_PATH: /baby-tracker

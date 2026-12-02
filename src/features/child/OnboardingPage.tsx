@@ -7,6 +7,7 @@ import { ROUTES } from '../../app/nav'
 import { ChildForm } from './ChildForm'
 import type { ChildFormValues } from './childFormSchema'
 import { useOnboardingState } from './hooks'
+import { AccountSection } from '../settings/AccountSection'
 
 /** Экран первого включения: знакомство и добавление первого ребёнка. */
 export function OnboardingPage() {
@@ -41,6 +42,11 @@ export function OnboardingPage() {
       <Card className="w-full max-w-sm">
         <ChildForm onSubmit={handleSubmit} submitLabel="Начать" />
       </Card>
+      {/* Второй родитель начинает с чистого устройства: пока нет ребёнка, в настройки
+          отсюда не попасть — поэтому вход в аккаунт и код приглашения прямо здесь. */}
+      <div className="w-full max-w-sm">
+        <AccountSection />
+      </div>
     </div>
   )
 }

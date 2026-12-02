@@ -42,7 +42,9 @@ export class BackupError extends Error {
 export type RestoredData = Omit<BackupData, 'files'> & { files: StoredFile[] }
 
 // Поля с датами в записях. При чтении JSON строки в них превращаются обратно в Date.
-const DATE_KEYS = new Set([
+// Нужно не только копии: движок синхронизации так же принимает вложенные даты
+// правила напоминания из строк сервера (см. src/lib/sync/rows.ts).
+export const DATE_KEYS = new Set([
   'createdAt',
   'updatedAt',
   'deletedAt',
@@ -56,11 +58,37 @@ const DATE_KEYS = new Set([
   'snoozedUntil',
   'triedAt',
 ])
-const ISO_DATETIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?(Z|[+-]\d{2}:\d{2})$/
+// Части строки вида ISO: дата, время (секунды и дробная часть необязательны), зона.
+// До 6 цифр дробной части: JSON.stringify даёт 3, а Postgres (PostgREST) — от 1 до 6.
+const ISO_DATETIME = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,6}))?)?(Z|[+-]\d{2}:\d{2})$/
 
-function reviveDates(key: string, value: unknown): unknown {
-  if (typeof value === 'string' && DATE_KEYS.has(key) && ISO_DATETIME.test(value)) return new Date(value)
-  return value
+/**
+ * JSON-преобразователь: строка вида ISO из поля с датой становится объектом Date.
+ *
+ * Строка разбирается по частям, а не через `new Date(строка)`: формат не входит
+ * в стандарт ECMAScript (до шести цифр дробной части, смещение «+00:00» у Postgres),
+ * и браузеры обрабатывают его по-разному. Локальное время страницы не участвует.
+ */
+export function reviveDates(key: string, value: unknown): unknown {
+  if (typeof value !== 'string' || !DATE_KEYS.has(key)) return value
+  const match = ISO_DATETIME.exec(value)
+  if (!match) return value
+  const [, year, month, day, hour, minute, second = '0', fraction = '', zone = 'Z'] = match
+  // Дробная часть — миллисекунды: три цифры, недостающие — нули, лишние отбрасываются.
+  const milliseconds = Number(fraction.padEnd(3, '0').slice(0, 3))
+  const utc = Date.UTC(
+    Number(year),
+    Number(month) - 1,
+    Number(day),
+    Number(hour),
+    Number(minute),
+    Number(second),
+    milliseconds,
+  )
+  const offsetMinutes =
+    zone === 'Z' ? 0 : (zone.startsWith('-') ? -1 : 1) * (Number(zone.slice(1, 3)) * 60 + Number(zone.slice(4, 6)))
+  // Зона показывает, на сколько локальное время опережает UTC.
+  return new Date(utc - offsetMinutes * 60_000)
 }
 
 async function live<T extends BaseEntity>(table: Table<T, string>): Promise<T[]> {

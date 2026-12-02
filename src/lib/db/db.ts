@@ -12,6 +12,7 @@ import type {
   Setting,
   SleepSession,
   StoredFile,
+  SyncStateRow,
 } from './schema'
 
 export const DB_NAME = 'baby-tracker'
@@ -35,6 +36,7 @@ export class BabyTrackerDB extends Dexie {
   reminders!: Table<Reminder, string>
   reminderCompletions!: Table<ReminderCompletion, string>
   settings!: Table<Setting, string>
+  syncState!: Table<SyncStateRow, string>
 
   constructor(name = DB_NAME) {
     super(name)
@@ -59,6 +61,10 @@ export class BabyTrackerDB extends Dexie {
     // Версия 3: ручные отметки «уже пробовал» на странице «Продукты».
     this.version(3).stores({
       foodTrials: 'id, childId, foodId, deletedAt',
+    })
+    // Версия 4: состояние синхронизации этого устройства (семья, курсоры отправки и приёмки).
+    this.version(4).stores({
+      syncState: 'key',
     })
   }
 }

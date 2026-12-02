@@ -12,7 +12,9 @@ export type SnoozeMinutes = (typeof SNOOZE_MINUTES)[number]
 export async function markReminderDone(reminderId: string, dueAt: Date, doneAt = now()): Promise<void> {
   await db.transaction('rw', [db.reminderCompletions, db.reminders], async () => {
     await reminderCompletions.markDone(reminderId, dueAt, doneAt)
-    await db.reminders.update(reminderId, { snoozedUntil: null })
+    // Отметка меняет запись напоминания, поэтому ставим и время изменения:
+    // иначе эта правка не уйдёт в синхронизацию на другие устройства.
+    await db.reminders.update(reminderId, { snoozedUntil: null, updatedAt: now() })
   })
 }
 

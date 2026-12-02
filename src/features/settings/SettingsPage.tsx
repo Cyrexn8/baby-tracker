@@ -15,6 +15,7 @@ import { useSettings } from '../../lib/settings/SettingsProvider'
 import type { Theme } from '../../lib/theme'
 import { ChildFormSheet } from '../child/ChildFormSheet'
 import { useActiveChild, useChildren } from '../child/hooks'
+import { AccountSection } from './AccountSection'
 import { BackupSection } from './BackupSection'
 
 // Без значков: на узком экране «Системная» иначе не помещается в треть переключателя.
@@ -29,6 +30,7 @@ export function SettingsPage() {
     <div className="space-y-8">
       <PageHeader title="Настройки" />
       <ChildrenSection />
+      <AccountSection />
       <Section title="Оформление" description="Тема применяется сразу и запоминается на этом устройстве.">
         <Card>
           <ThemePicker />

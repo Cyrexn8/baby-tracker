@@ -7,8 +7,10 @@ import {
   buildBackup,
   importBackup,
   parseBackup,
+  reviveDates,
 } from './backup'
 import { base64ToBytes } from '../bytes'
+import { ensureFoodsSeeded } from '../../features/feeding/foodCatalog'
 import { db } from '../db/db'
 import {
   childProfiles,
@@ -174,6 +176,16 @@ describe('parseBackup', () => {
     expect(parsed.counts.foodTrials).toBe(0)
   })
 
+  it('читает копию с сид-каталогом продуктов', async () => {
+    // Регрессия: у продуктов из сида id вида «food-test-01», не uuid — раньше
+    // такая копия не проходила проверку и не загружалась обратно.
+    await ensureFoodsSeeded()
+
+    const parsed = parseBackup(await buildBackup())
+
+    expect(parsed.counts.foods).toBe(26)
+  })
+
   it('отбрасывает не-JSON', () => {
     expect(() => parseBackup('это не json')).toThrow(BackupError)
     expect(() => parseBackup('')).toThrow(/не удалось прочитать JSON/)
@@ -199,6 +211,41 @@ describe('parseBackup', () => {
     payload.data.files[0].dataBase64 = '%%% не base64 %%%'
 
     expect(() => parseBackup(JSON.stringify(payload))).toThrow(/фотографи/)
+  })
+})
+
+describe('reviveDates', () => {
+  it('читает строку копии: UTC и миллисекунды', () => {
+    expect(reviveDates('startAt', '2026-05-12T23:30:00.000Z')).toEqual(
+      new Date(Date.UTC(2026, 4, 12, 23, 30)),
+    )
+  })
+
+  it('читает строку сервера: микросекунды и смещение +00:00', () => {
+    // Postgres отдаёт до шести цифр дробной части; в Date помещаются миллисекунды.
+    expect(reviveDates('at', '2026-12-02T10:54:08.928123+00:00')).toEqual(
+      new Date(Date.UTC(2026, 11, 2, 10, 54, 8, 928)),
+    )
+  })
+
+  it('дробная часть короче трёх цифр дополняется нулями', () => {
+    expect(reviveDates('at', '2026-12-02T10:54:08.5+00:00')).toEqual(
+      new Date(Date.UTC(2026, 11, 2, 10, 54, 8, 500)),
+    )
+  })
+
+  it('смещение переводится в UTC', () => {
+    // 13:54 по времени UTC+3 — это 10:54 UTC.
+    expect(reviveDates('at', '2026-12-02T13:54:08+03:00')).toEqual(new Date(Date.UTC(2026, 11, 2, 10, 54, 8)))
+    // 05:54 по времени UTC−5 — это тоже 10:54 UTC.
+    expect(reviveDates('at', '2026-12-02T05:54:08-05:00')).toEqual(new Date(Date.UTC(2026, 11, 2, 10, 54, 8)))
+  })
+
+  it('не трогает строки без времени и поля без даты', () => {
+    expect(reviveDates('birthDate', '2026-02-15')).toBe('2026-02-15')
+    expect(reviveDates('name', '2026-12-02T10:54:08Z')).toBe('2026-12-02T10:54:08Z')
+    expect(reviveDates('at', null)).toBe(null)
+    expect(reviveDates('at', 42)).toBe(42)
   })
 })
 

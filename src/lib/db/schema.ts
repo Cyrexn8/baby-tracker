@@ -132,3 +132,9 @@ export interface Setting {
   key: string
   value: unknown
 }
+
+/** Строка состояния синхронизации: одно значение по ключу, как в `settings`. */
+export interface SyncStateRow {
+  key: string
+  value: unknown
+}
