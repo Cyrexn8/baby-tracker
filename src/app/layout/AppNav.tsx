@@ -6,7 +6,7 @@ import { useDueRemindersCount } from '../../lib/reminders/ReminderProvider'
 import { Brand } from './AppHeader'
 
 const LINK =
-  'relative flex items-center justify-center gap-1.5 rounded-xl font-semibold text-fg-muted transition-colors hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus'
+  'relative flex items-center gap-1.5 rounded-xl font-semibold text-fg-muted transition-colors hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus'
 
 function NavButton({ item, layout, badge }: { item: NavItem; layout: 'tab' | 'sidebar'; badge?: number }) {
   const Icon = item.icon
@@ -18,7 +18,11 @@ function NavButton({ item, layout, badge }: { item: NavItem; layout: 'tab' | 'si
       className={({ isActive }) =>
         cn(
           LINK,
-          layout === 'tab' ? 'h-14 w-full flex-col text-[11px] leading-none' : 'h-11 px-3 text-base',
+          // В боковой панели пункты прижаты влево: значки выстраиваются в ровный столбец,
+          // в нижней панели каждый пункт остаётся по центру.
+          layout === 'tab'
+            ? 'h-14 w-full flex-col justify-center text-[11px] leading-none'
+            : 'h-11 justify-start px-3 text-base',
           isActive && 'bg-primary-soft text-accent hover:text-accent',
         )
       }
