@@ -259,7 +259,11 @@ export function createFakeBackend(options: { now?: () => Date } = {}): FakeBacke
         if (membership === undefined) return [] as T
         const family = families.get(membership.familyId)
         if (family === undefined) return [] as T
-        const memberCount = [...members.values()].filter((candidate) => candidate.familyId === family.id).length
+        const familyMembers = [...members.entries()].filter(([, candidate]) => candidate.familyId === family.id)
+        const memberCount = familyMembers.length
+        // Как array_agg(nullif(email, '') order by joined_at) на сервере:
+        // порядок по времени входа, пустые email пропускаются.
+        const memberEmails = familyMembers.map(([, candidate]) => candidate.email).filter((email) => email !== '')
         return [
           {
             family_id: family.id,
@@ -267,6 +271,7 @@ export function createFakeBackend(options: { now?: () => Date } = {}): FakeBacke
             invite_code: family.inviteCode,
             invite_expires_at: family.inviteExpiresAt,
             member_count: memberCount,
+            member_emails: memberEmails,
           },
         ] as T
       }

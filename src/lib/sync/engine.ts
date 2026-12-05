@@ -46,6 +46,8 @@ export interface SyncFamily {
   inviteCode: string | null
   inviteExpiresAt: Date | null
   memberCount: number
+  /** Email участников в порядке входа в семью (владелец первым). */
+  memberEmails: string[]
 }
 
 export type SyncDecision =
@@ -105,6 +107,7 @@ interface MyFamilyRow {
   invite_code: string | null
   invite_expires_at: string | null
   member_count: number
+  member_emails: string[] | null
 }
 
 // --- Хуки Dexie: регистрируются один раз за жизнь модуля, сигналит запущенный движок. ---
@@ -184,6 +187,7 @@ export function createSyncEngine(backend: SyncBackend | null, options?: SyncEngi
       inviteCode: row.invite_code ?? null,
       inviteExpiresAt: expires === null || expires === undefined ? null : (reviveDates('at', expires) as Date),
       memberCount: Number(row.member_count),
+      memberEmails: row.member_emails ?? [],
     }
   }
 
@@ -261,8 +265,12 @@ export function createSyncEngine(backend: SyncBackend | null, options?: SyncEngi
       update({ status: 'synced', lastSyncedAt: finishedAt, pendingCount })
       await syncStateRepository.set({ lastPushAt, lastSyncedAt: finishedAt.getTime() })
       // Семья в снимке не известна (запуск без сети): сервер теперь доступен — уточняем.
+      // Иначе семья обновляется после каждой успешной синхронизации: счётчик и код
+      // приглашения свежие без перезагрузки. Не await: синхронизация не должна ждать.
       if (snapshot.family === null) {
         void bindDevice(deps).catch((error: unknown) => console.error(error))
+      } else {
+        void refreshFamily().catch((error: unknown) => console.error(error))
       }
     } catch (error) {
       const syncError = toSyncError(error)

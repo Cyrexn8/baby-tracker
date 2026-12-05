@@ -89,7 +89,9 @@ describe('AccountSection', () => {
     renderSection(engine)
     const user = userEvent.setup()
 
-    expect(screen.getByText('a@x.ru')).toBeInTheDocument()
+    // Email вошедшего — в строке «Вошли как»; теперь он есть и в списке участников семьи,
+    // поэтому ищем именно строку входа.
+    expect(screen.getByText('Вошли как', { exact: false }).closest('p')).toHaveTextContent('a@x.ru')
     await user.click(screen.getByRole('button', { name: 'Выйти' }))
 
     expect(screen.getByText('Выйти из аккаунта?')).toBeInTheDocument()

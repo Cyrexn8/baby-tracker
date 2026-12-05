@@ -18,6 +18,7 @@ export function makeSnapshot(patch: Partial<SyncSnapshot> = {}): SyncSnapshot {
       inviteCode: 'ABCDEFG1',
       inviteExpiresAt: new Date(Date.now() + 86_400_000),
       memberCount: 2,
+      memberEmails: ['a@x.ru', 'b@x.ru'],
     },
     decision: null,
     pendingCount: 0,

@@ -130,6 +130,12 @@ describe('engine', () => {
     const state = await syncStateRepository.get()
     expect(state.familyId).toBe(engineB.getSnapshot().family?.id)
     expect(state.lastPushAt).not.toBeNull()
+
+    // Регрессия: у устройства A был снимок семьи с «1 участник». Ближайшая синхронизация
+    // обновляет семью сама, без перезагрузки и ручного «Обновить».
+    await engineA.syncNow()
+    await vi.waitFor(() => expect(engineA.getSnapshot().family?.memberCount).toBe(2))
+    expect(engineA.getSnapshot().family?.memberEmails).toEqual(['a@x.ru', 'b@x.ru'])
   })
 
   it('приёмка: строка с сервера новее применена, старая или та же версия пропущена', async () => {

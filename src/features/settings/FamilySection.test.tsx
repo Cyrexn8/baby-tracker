@@ -64,6 +64,12 @@ describe('FamilySection', () => {
 
     expect(screen.getByText('Ивановы')).toBeInTheDocument()
     expect(screen.getByText('2 участника')).toBeInTheDocument()
+    // Участники с email'ами: свой помечен «— вы».
+    expect(screen.getByText('a@x.ru')).toBeInTheDocument()
+    expect(screen.getByText('b@x.ru')).toBeInTheDocument()
+    // «— вы» приглушённым текстом в той же строке, что email вошедшего.
+    expect(screen.getByText('— вы')).toBeInTheDocument()
+    expect(screen.getByText('a@x.ru').closest('li')).toHaveTextContent('— вы')
     expect(screen.getByText('ABCD-EFG1')).toBeInTheDocument()
     expect(screen.getByText(/Действует до/)).toBeInTheDocument()
 
@@ -84,6 +90,7 @@ describe('FamilySection', () => {
         inviteCode: 'ABCDEFG1',
         inviteExpiresAt: new Date(Date.now() - 3_600_000),
         memberCount: 1,
+        memberEmails: [],
       },
     })
     const engine = stubEngine(snapshot)

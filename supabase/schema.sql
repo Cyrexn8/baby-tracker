@@ -456,16 +456,24 @@ revoke all on function public.family_set_invite_code(text) from anon, public;
 grant execute on function public.family_set_invite_code(text) to authenticated;
 
 -- ----------------------------------------------------------------------------
--- Семья вошедшего пользователя: название, код приглашения, число участников.
--- Приложение читает её одним вызовом; у пользователя без семьи результат пуст.
+-- Семья вошедшего пользователя: название, код приглашения, число участников
+-- и email участников. Приложение читает её одним вызовом; у пользователя
+-- без семьи результат пуст.
+--
+-- Тип возвращаемого значения менялся (добавлялись колонки), а «create or
+-- replace function» это запрещает — поэтому перед созданием функция удаляется.
+-- Файл идемпотентный: повторный запуск безопасен.
 -- ----------------------------------------------------------------------------
 
-create or replace function public.my_family()
-returns table (family_id uuid, family_name text, invite_code text, invite_expires_at timestamptz, member_count bigint)
+drop function if exists public.my_family();
+
+create function public.my_family()
+returns table (family_id uuid, family_name text, invite_code text, invite_expires_at timestamptz, member_count bigint, member_emails text[])
 language sql stable set search_path = ''
 as $$
   select f.id, f.name, f.invite_code, f.invite_expires_at,
-         (select count(*) from public.members x where x.family_id = f.id)
+         (select count(*) from public.members x where x.family_id = f.id),
+         (select array_agg(nullif(x.email, '') order by x.joined_at) from public.members x where x.family_id = f.id)
   from public.families f
   join public.members m on m.family_id = f.id
   where m.user_id = (select auth.uid())

@@ -38,7 +38,7 @@ export function FamilySection({ engine, snapshot }: { engine: SyncEngine; snapsh
     <div className="space-y-4">
       <StatusLine engine={engine} snapshot={snapshot} />
       {snapshot.family !== null ? (
-        <FamilyCard engine={engine} family={snapshot.family} />
+        <FamilyCard engine={engine} family={snapshot.family} userEmail={snapshot.user?.email ?? ''} />
       ) : snapshot.status === 'noFamily' ? (
         <NoFamilyCards engine={engine} />
       ) : null}
@@ -166,7 +166,7 @@ function JoinFamilyForm({ engine }: { engine: SyncEngine }) {
   )
 }
 
-function FamilyCard({ engine, family }: { engine: SyncEngine; family: SyncFamily }) {
+function FamilyCard({ engine, family, userEmail }: { engine: SyncEngine; family: SyncFamily; userEmail: string }) {
   const [busy, setBusy] = useState<'rotate' | 'refresh' | null>(null)
   const expiresAt = family.inviteExpiresAt
   const codeFresh = family.inviteCode !== null && expiresAt !== null && expiresAt.getTime() > now().getTime()
@@ -221,6 +221,17 @@ function FamilyCard({ engine, family }: { engine: SyncEngine; family: SyncFamily
           </Button>
         </span>
       </div>
+
+      {family.memberEmails.length > 0 && (
+        <ul className="space-y-1">
+          {family.memberEmails.map((email) => (
+            <li key={email} className="truncate text-sm">
+              {email}
+              {email === userEmail && <span className="text-fg-muted"> — вы</span>}
+            </li>
+          ))}
+        </ul>
+      )}
 
       {codeFresh && family.inviteCode !== null ? (
         <div className="space-y-2">
