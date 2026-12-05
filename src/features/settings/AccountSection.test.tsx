@@ -84,14 +84,44 @@ describe('AccountSection', () => {
     expect(await screen.findByText('Неверный email или пароль')).toBeInTheDocument()
   })
 
-  it('после входа — email на месте и кнопка «Выйти»', async () => {
+  it('после входа — email на месте; «Выйти» открывает панель, «Просто выйти» выходит без стирания', async () => {
     const engine = stubEngine()
     renderSection(engine)
     const user = userEvent.setup()
 
     expect(screen.getByText('a@x.ru')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Выйти' }))
-    expect(engine.signOut).toHaveBeenCalledTimes(1)
+
+    expect(screen.getByText('Выйти из аккаунта?')).toBeInTheDocument()
+    expect(engine.signOut).not.toHaveBeenCalled()
+
+    await user.click(screen.getByRole('button', { name: 'Просто выйти' }))
+    await waitFor(() => expect(engine.signOut).toHaveBeenCalledTimes(1))
+    expect(engine.signOut).toHaveBeenCalledWith()
+  })
+
+  it('«Стереть данные и выйти» вызывает signOut со стиранием данных', async () => {
+    const engine = stubEngine()
+    renderSection(engine)
+    const user = userEvent.setup()
+
+    await user.click(screen.getByRole('button', { name: 'Выйти' }))
+    await user.click(screen.getByRole('button', { name: 'Стереть данные и выйти' }))
+
+    await waitFor(() => expect(engine.signOut).toHaveBeenCalledWith({ wipeLocalData: true }))
+  })
+
+  it('несохранённые изменения — предупреждение с числом; «Отмена» закрывает панель без выхода', async () => {
+    const engine = stubEngine(makeSnapshot({ pendingCount: 3 }))
+    renderSection(engine)
+    const user = userEvent.setup()
+
+    await user.click(screen.getByRole('button', { name: 'Выйти' }))
+    expect(screen.getByText(/Ещё не отправлено на сервер: 3/)).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Отмена' }))
+    expect(screen.queryByRole('button', { name: 'Просто выйти' })).not.toBeInTheDocument()
+    expect(engine.signOut).not.toHaveBeenCalled()
   })
 
   it('disabled — секция ничего не рисует', () => {

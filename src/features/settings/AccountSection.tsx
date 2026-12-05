@@ -59,7 +59,7 @@ export function AccountSection() {
         <AuthForm engine={engine} />
       ) : (
         <div className="space-y-4">
-          <AccountRow engine={engine} email={snapshot.user?.email ?? ''} />
+          <AccountRow engine={engine} email={snapshot.user?.email ?? ''} pendingCount={snapshot.pendingCount} />
           <FamilySection engine={engine} snapshot={snapshot} />
         </div>
       )}
@@ -67,15 +67,20 @@ export function AccountSection() {
   )
 }
 
-function AccountRow({ engine, email }: { engine: SyncEngine; email: string }) {
+function AccountRow({ engine, email, pendingCount }: { engine: SyncEngine; email: string; pendingCount: number }) {
   const [busy, setBusy] = useState(false)
   const [changePasswordOpen, setChangePasswordOpen] = useState(false)
+  const [signOutOpen, setSignOutOpen] = useState(false)
 
-  const handleSignOut = async () => {
+  const handleSignOut = async (wipeLocalData: boolean) => {
     if (busy) return
     setBusy(true)
     try {
-      await engine.signOut()
+      if (wipeLocalData) {
+        await engine.signOut({ wipeLocalData: true })
+      } else {
+        await engine.signOut()
+      }
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Не удалось выйти. Попробуйте ещё раз.')
     } finally {
@@ -93,12 +98,71 @@ function AccountRow({ engine, email }: { engine: SyncEngine; email: string }) {
         <KeyRound className="h-4 w-4" aria-hidden="true" />
         Сменить пароль
       </Button>
-      <Button variant="secondary" size="sm" onClick={() => void handleSignOut()} disabled={busy}>
+      <Button variant="secondary" size="sm" onClick={() => setSignOutOpen(true)} disabled={busy}>
         <LogOut className="h-4 w-4" aria-hidden="true" />
         Выйти
       </Button>
       <ChangePasswordSheet open={changePasswordOpen} onClose={() => setChangePasswordOpen(false)} engine={engine} />
+      <SignOutSheet
+        open={signOutOpen}
+        onClose={() => setSignOutOpen(false)}
+        onSignOut={(wipe) => void handleSignOut(wipe)}
+        busy={busy}
+        pendingCount={pendingCount}
+      />
     </Card>
+  )
+}
+
+/**
+ * Панель выхода: просто выйти или выйти и стереть данные устройства.
+ * Стирание затрагивает только это устройство — серверное зеркало остаётся.
+ */
+function SignOutSheet({
+  open,
+  onClose,
+  onSignOut,
+  busy,
+  pendingCount,
+}: {
+  open: boolean
+  onClose: () => void
+  onSignOut: (wipeLocalData: boolean) => void
+  busy: boolean
+  pendingCount: number
+}) {
+  return (
+    <Sheet
+      open={open}
+      onClose={onClose}
+      title="Выйти из аккаунта?"
+      description="Записи останутся на этом устройстве: снова войдёте — продолжите с того же места."
+    >
+      {open && (
+        <div className="space-y-4">
+          {pendingCount > 0 && (
+            <p className="text-sm font-medium text-danger" role="alert">
+              Ещё не отправлено на сервер: {pendingCount}. При стирании такие записи пропадут безвозвратно.
+            </p>
+          )}
+          <Button className="w-full" onClick={() => onSignOut(false)} disabled={busy}>
+            Просто выйти
+          </Button>
+          <div className="space-y-1">
+            <Button variant="danger" className="w-full" onClick={() => onSignOut(true)} disabled={busy}>
+              Стереть данные и выйти
+            </Button>
+            <p className="text-xs text-fg-muted">
+              Записи на сервере останутся и вернутся при входе в этот аккаунт. Изменения, не отправленные на сервер,
+              будут потеряны. Действие нельзя отменить.
+            </p>
+          </div>
+          <Button variant="ghost" className="w-full" onClick={onClose} disabled={busy}>
+            Отмена
+          </Button>
+        </div>
+      )}
+    </Sheet>
   )
 }
 

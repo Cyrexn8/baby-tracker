@@ -15,7 +15,7 @@ import {
 } from '../supabase/errors'
 import { PULL_ORDER, PUSH_ORDER, SERVER_TABLE, type SyncTable } from './tables'
 import { fromServerRow, toServerRow, validateRow, type ServerRow } from './rows'
-import { bindDevice, countPendingRows, pullFromServer, replaceWithFamilyData, type BindingDeps } from './binding'
+import { bindDevice, countPendingRows, pullFromServer, replaceWithFamilyData, wipeLocalData, type BindingDeps } from './binding'
 import { generateInviteCode, normalizeInviteCode } from './inviteCode'
 
 /**
@@ -81,7 +81,8 @@ export interface SyncEngine {
   syncNow(): Promise<void>
   signUp(email: string, password: string): Promise<SyncSignUpOutcome>
   signIn(email: string, password: string): Promise<void>
-  signOut(): Promise<void>
+  /** `wipeLocalData` — заодно стереть записи устройства (сервер не трогается). */
+  signOut(options?: { wipeLocalData?: boolean }): Promise<void>
   /** Письмо со ссылкой для сброса пароля. */
   resetPassword(email: string): Promise<void>
   /** Повторная отправка письма подтверждения регистрации. */
@@ -417,9 +418,11 @@ export function createSyncEngine(backend: SyncBackend | null, options?: SyncEngi
     await bindDevice(deps!)
   }
 
-  async function signOut(): Promise<void> {
+  async function signOut(opts?: { wipeLocalData?: boolean }): Promise<void> {
     if (backend === null) return
+    // Сначала сервер: если выход не прошёл, локальные данные не трогаем.
     await backend.auth.signOut()
+    if (opts?.wipeLocalData === true) await wipeLocalData()
     update({ user: null, family: null, decision: null, error: null, status: 'signedOut' })
   }
 

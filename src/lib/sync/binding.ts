@@ -166,6 +166,27 @@ export async function bindDevice(deps: BindingDeps): Promise<void> {
 }
 
 /**
+ * Стирает данные устройства: все записи, настройки и привязку к семье.
+ * Сервер не трогается: при входе в тот же аккаунт данные скачаются обратно.
+ * Пропадают безвозвратно только изменения, не отправленные на сервер.
+ */
+export async function wipeLocalData(): Promise<void> {
+  await db.transaction(
+    'rw',
+    [...BACKUP_TABLES.map((table) => db.table(table)), db.settings, db.syncState],
+    async () => {
+      for (const table of BACKUP_TABLES) {
+        await db.table(table).clear()
+      }
+      // Заводское состояние: тема system, онбординг покажется заново, ребёнок не выбран.
+      await settingsRepository.reset()
+      // Устройство отвязано: при входе привязка и скачивание пройдут с нуля.
+      await syncStateRepository.reset()
+    },
+  )
+}
+
+/**
  * Заменяет данные устройства данными семьи: скачивает всё, и только потом
  * одной транзакцией стирает локальные записи и кладёт семейные. Ошибка при
  * скачивании — ничего не стирается, ошибка уходит наружу.

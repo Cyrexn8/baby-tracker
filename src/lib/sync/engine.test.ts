@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { BACKUP_TABLES } from '../backup/backup'
 import { db } from '../db/db'
 import { childProfiles, diapers, files, reminders, settingsRepository, syncStateRepository, type ChildInput } from '../repositories'
 import { ensureFoodsSeeded } from '../../features/feeding/foodCatalog'
@@ -406,6 +407,51 @@ describe('engine', () => {
     // Данные и привязка к второй семье не тронуты.
     expect((await childProfiles.get(child.id))?.name).toBe('Соня')
     expect((await syncStateRepository.get()).familyId).toBe(secondFamilyId)
+  })
+
+  it('обычный signOut: данные и привязка остаются на устройстве', async () => {
+    const backend = createFakeBackend()
+    const child = await childProfiles.add({ ...CHILD_INPUT })
+    const { engine } = await signedFamily(backend)
+
+    await engine.signOut()
+
+    expect(engine.getSnapshot().status).toBe('signedOut')
+    expect((await childProfiles.get(child.id))?.name).toBe('Соня')
+    expect((await syncStateRepository.get()).familyId).not.toBeNull()
+    expect(await settingsRepository.get()).not.toEqual(settingsRepository.DEFAULTS)
+  })
+
+  it('signOut со стиранием: сервер вышел, записи, настройки и привязка стёрты', async () => {
+    const backend = createFakeBackend()
+    await childProfiles.add({ ...CHILD_INPUT })
+    const { engine } = await signedFamily(backend)
+    const signOutSpy = vi.spyOn(backend.auth, 'signOut')
+
+    await engine.signOut({ wipeLocalData: true })
+
+    expect(signOutSpy).toHaveBeenCalledTimes(1)
+    expect(engine.getSnapshot().status).toBe('signedOut')
+    for (const table of BACKUP_TABLES) {
+      expect(await db.table(table).count()).toBe(0)
+    }
+    expect(await settingsRepository.get()).toEqual(settingsRepository.DEFAULTS)
+    expect(await syncStateRepository.get()).toEqual(syncStateRepository.DEFAULTS)
+  })
+
+  it('signOut со стиранием при недоступном сервере: бросает и ничего не стирает', async () => {
+    const backend = createFakeBackend()
+    const child = await childProfiles.add({ ...CHILD_INPUT })
+    const { engine } = await signedFamily(backend)
+
+    backend.offline = true
+    await expect(engine.signOut({ wipeLocalData: true })).rejects.toThrow('Нет связи с сервером')
+
+    // Выход не прошёл — данные и привязка не тронуты.
+    expect((await childProfiles.get(child.id))?.name).toBe('Соня')
+    expect((await syncStateRepository.get()).familyId).not.toBeNull()
+    expect(engine.getSnapshot().user).not.toBeNull()
+    void child
   })
 
   it('signUp и signIn: ошибки пробрасываются с русским текстом; успех даёт семью в снимке', async () => {
