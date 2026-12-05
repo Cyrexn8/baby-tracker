@@ -53,10 +53,10 @@ describe('DiaperQuickAdd', () => {
     render(<DiaperQuickAdd childId={CHILD_ID} />)
     const user = userEvent.setup()
 
-    await user.click(screen.getByRole('button', { name: 'Пописал' }))
+    await user.click(screen.getByRole('button', { name: 'Смена подгузника' }))
     expect(addSpy).toHaveBeenCalledTimes(1)
     // Сохранение ещё идёт: недоступны все три кнопки.
-    expect(screen.getByRole('button', { name: 'Пописал' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Смена подгузника' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Покакал' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'И то и другое' })).toBeDisabled()
 
@@ -74,7 +74,7 @@ describe('DiaperQuickAdd', () => {
       type: 'pee',
       note: '',
     })
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Пописал' })).toBeEnabled())
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Смена подгузника' })).toBeEnabled())
   })
 
   it('кнопка «Отменить» в сообщении удаляет только что созданную запись', async () => {
@@ -86,7 +86,7 @@ describe('DiaperQuickAdd', () => {
     )
     const user = userEvent.setup()
 
-    await user.click(screen.getByRole('button', { name: 'Пописал' }))
+    await user.click(screen.getByRole('button', { name: 'Смена подгузника' }))
     await waitFor(async () => {
       expect(await listToday()).toHaveLength(1)
     })

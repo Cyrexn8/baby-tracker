@@ -76,7 +76,12 @@ export interface FoodTrial extends ChildEntity {
   reaction: FeedingReaction | null
 }
 
-export type DiaperType = 'pee' | 'poop' | 'both'
+/**
+ * Типы записей о подгузнике. 'change' — обычная смена без особенностей.
+ * 'pee' больше не выбирается в форме: тип остался только в старых записях,
+ * читается он как обычная смена (см. `toSelectableType` в diaperLabels).
+ */
+export type DiaperType = 'change' | 'poop' | 'both' | 'pee'
 
 export interface Diaper extends ChildEntity {
   at: Date

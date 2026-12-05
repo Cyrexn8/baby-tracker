@@ -10,7 +10,7 @@ import { DateTimeField } from '../../components/ui/DateTimeField'
 import { Field } from '../../components/ui/Field'
 import { Textarea } from '../../components/ui/Input'
 import { SegmentedControl } from '../../components/ui/SegmentedControl'
-import { DIAPER_TYPES, diaperTypeTitle } from './diaperLabels'
+import { DIAPER_TYPES, diaperTypeTitle, toSelectableType } from './diaperLabels'
 import { diaperFormSchema, type DiaperFormValues } from './diaperFormSchema'
 
 export interface DiaperFormSheetProps {
@@ -60,7 +60,8 @@ function DiaperForm({ childId, diaper, onClose }: DiaperFormProps) {
     // Новая запись по умолчанию ставится «сейчас»: чаще всего время угадано верно.
     defaultValues: {
       at: toDateTimeInputValue(diaper?.at ?? new Date()),
-      type: diaper?.type ?? 'pee',
+      // Старая запись «пописал» открывается как обычная смена: типа 'pee' в форме больше нет.
+      type: diaper ? toSelectableType(diaper.type) : 'change',
       note: diaper?.note ?? '',
     },
   })

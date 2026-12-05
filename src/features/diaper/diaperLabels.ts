@@ -1,21 +1,30 @@
 import type { DiaperType } from '../../lib/db/schema'
 import { countLabel } from '../../lib/plural'
 
-/** Все типы записей — в порядке кнопок быстрого добавления. */
-export const DIAPER_TYPES = ['pee', 'poop', 'both'] as const
+/** Типы, которые можно выбрать в форме, — в порядке кнопок быстрого добавления. */
+export const DIAPER_TYPES = ['change', 'poop', 'both'] as const
+
+export type SelectableDiaperType = (typeof DIAPER_TYPES)[number]
 
 /**
  * Подписи типов со строчной буквы: они вставляются внутрь фраз
  * («Записано: покакал»), а не стоят сами по себе.
  */
 export const DIAPER_TYPE_LABELS: Record<DiaperType, string> = {
-  pee: 'пописал',
+  change: 'смена подгузника',
   poop: 'покакал',
   both: 'и то и другое',
+  // Старый тип «пописал» остался в ранних записях: показываем его как обычную смену.
+  pee: 'смена подгузника',
 }
 
 export function diaperTypeLabel(type: DiaperType): string {
   return DIAPER_TYPE_LABELS[type]
+}
+
+/** Старый тип «пописал» в форме выглядит как обычная смена подгузника. */
+export function toSelectableType(type: DiaperType): SelectableDiaperType {
+  return type === 'pee' ? 'change' : type
 }
 
 /** Подпись с заглавной буквы — для кнопок и строк списка, где она стоит сама по себе. */

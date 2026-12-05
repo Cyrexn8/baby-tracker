@@ -74,7 +74,12 @@ export interface DiaperSummary {
 }
 
 export function summarizeDiapers(diapers: Diaper[]): DiaperSummary {
-  const summary: DiaperSummary = { count: diapers.length, byType: { pee: 0, poop: 0, both: 0 }, lastAt: null }
+  // Ключ 'pee' нужен для старых записей: новые так больше не создаются.
+  const summary: DiaperSummary = {
+    count: diapers.length,
+    byType: { change: 0, poop: 0, both: 0, pee: 0 },
+    lastAt: null,
+  }
 
   for (const diaper of diapers) {
     summary.byType[diaper.type] += 1

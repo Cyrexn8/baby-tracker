@@ -112,9 +112,10 @@ describe('summarizeFeedings', () => {
 describe('summarizeDiapers', () => {
   it('считает по типам и находит последнее', () => {
     const diapers = [
-      { at: at(2026, 5, 12, 7, 0), type: 'pee' as const },
+      { at: at(2026, 5, 12, 7, 0), type: 'change' as const },
       { at: at(2026, 5, 12, 9, 0), type: 'both' as const },
       { at: at(2026, 5, 12, 12, 0), type: 'poop' as const },
+      // Старый тип из ранних записей: считается отдельным ключом.
       { at: at(2026, 5, 12, 11, 0), type: 'pee' as const },
     ].map((diaper, index) => ({
       id: `diaper-${index}`,
@@ -127,7 +128,7 @@ describe('summarizeDiapers', () => {
     }))
     expect(summarizeDiapers(diapers)).toEqual({
       count: 4,
-      byType: { pee: 2, poop: 1, both: 1 },
+      byType: { change: 1, pee: 1, poop: 1, both: 1 },
       lastAt: at(2026, 5, 12, 12, 0),
     })
   })

@@ -63,12 +63,13 @@ describe('DiaperFormSheet', () => {
     const original: Diaper = await diapers.add({
       childId: CHILD_ID,
       at: at(2026, 1, 10, 9, 30),
+      // Старый тип: в форме он открывается как обычная смена подгузника.
       type: 'pee',
     })
     render(<DiaperFormSheet open onClose={() => {}} childId={CHILD_ID} diaper={original} />)
 
     expect(screen.getByLabelText('Время')).toHaveValue('2026-01-10T09:30')
-    expect(screen.getByRole('button', { name: 'Пописал' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Смена подгузника' })).toHaveAttribute('aria-pressed', 'true')
 
     const user = userEvent.setup()
     setTime('2026-01-10T08:15')

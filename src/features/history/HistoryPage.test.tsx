@@ -60,7 +60,7 @@ describe('HistoryPage', () => {
     // поэтому ищем по подстроке.
     expect(screen.getByText('07:00 – 08:30', { exact: false })).toBeInTheDocument()
     expect(screen.getByText('Бутылочка · 120 мл')).toBeInTheDocument()
-    expect(screen.getByText('Пописал')).toBeInTheDocument()
+    expect(screen.getByText('Смена подгузника')).toBeInTheDocument()
   })
 
   it('в пустом дне поясняет, что записей нет', async () => {

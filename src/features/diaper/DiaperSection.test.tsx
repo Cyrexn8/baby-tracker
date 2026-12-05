@@ -44,7 +44,7 @@ describe('DiaperSection', () => {
     expect(items[0]).toHaveTextContent('Покакал')
     expect(items[0]).toHaveTextContent('После сна')
     expect(within(items[0]!).getByText(formatTime(atDay(2)))).toBeInTheDocument()
-    expect(items[1]).toHaveTextContent('Пописал')
+    expect(items[1]).toHaveTextContent('Смена подгузника')
     expect(within(items[1]!).getByText(formatTime(atDay(1)))).toBeInTheDocument()
   })
 

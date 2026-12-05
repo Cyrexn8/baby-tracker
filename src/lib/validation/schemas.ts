@@ -70,7 +70,8 @@ export const diaperSchema: z.ZodType<Diaper> = z.object({
   ...baseShape,
   childId: uuid,
   at: z.date(),
-  type: z.enum(['pee', 'poop', 'both']),
+  // 'pee' — старые записи: приходят из бэкапов и с сервера, пока живы устройства со старой версией.
+  type: z.enum(['change', 'poop', 'both', 'pee']),
   note: z.string(),
 })
 
