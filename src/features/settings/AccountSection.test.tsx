@@ -108,6 +108,55 @@ describe('AccountSection', () => {
     expect(screen.queryByLabelText('Email')).not.toBeInTheDocument()
   })
 
+  it('«Забыли пароль?» — форма сброса; отправка вызывает resetPassword и показывает «Проверьте почту»', async () => {
+    const engine = stubEngine(makeSnapshot({ status: 'signedOut', user: null, family: null }))
+    renderSection(engine)
+    const user = userEvent.setup()
+
+    await user.click(screen.getByRole('button', { name: 'Забыли пароль?' }))
+    await user.type(screen.getByLabelText('Email'), 'a@x.ru')
+    await user.click(screen.getByRole('button', { name: 'Отправить ссылку для сброса' }))
+
+    await waitFor(() => expect(engine.resetPassword).toHaveBeenCalledWith('a@x.ru'))
+    expect(await screen.findByText('Проверьте почту')).toBeInTheDocument()
+    expect(screen.getByText(/Мы отправили письмо на a@x\.ru/)).toBeInTheDocument()
+  })
+
+  it('регистрация с подтверждением почты: «Подтвердите почту»; повторная отправка; возврат ко входу', async () => {
+    const engine = stubEngine(makeSnapshot({ status: 'signedOut', user: null, family: null }), {
+      signUp: async () => 'confirmationRequired',
+    })
+    renderSection(engine)
+    const user = userEvent.setup()
+
+    await user.click(screen.getByRole('button', { name: 'Регистрация' }))
+    await user.type(screen.getByLabelText('Email'), 'a@x.ru')
+    await user.type(screen.getByLabelText('Пароль'), 'parol-1')
+    await user.click(screen.getByRole('button', { name: 'Создать аккаунт' }))
+
+    expect(await screen.findByText('Подтвердите почту')).toBeInTheDocument()
+    expect(screen.getByText(/Мы отправили письмо на a@x\.ru/)).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Отправить письмо ещё раз' }))
+    await waitFor(() => expect(engine.resendSignUpConfirmation).toHaveBeenCalledWith('a@x.ru'))
+
+    await user.click(screen.getByRole('button', { name: 'Вернуться ко входу' }))
+    expect(screen.getByRole('button', { name: 'Войти' })).toBeInTheDocument()
+  })
+
+  it('смена пароля: панель открывается; сохранение вызывает updatePassword и показывает тост', async () => {
+    const engine = stubEngine()
+    renderSection(engine)
+    const user = userEvent.setup()
+
+    await user.click(screen.getByRole('button', { name: 'Сменить пароль' }))
+    await user.type(screen.getByLabelText('Новый пароль'), 'parol-2')
+    await user.click(screen.getByRole('button', { name: 'Сохранить' }))
+
+    await waitFor(() => expect(engine.updatePassword).toHaveBeenCalledWith('parol-2'))
+    expect(await screen.findByText('Пароль обновлён')).toBeInTheDocument()
+  })
+
   it('настоящий движок с подделкой сервера: регистрация → семья → название и код на экране', async () => {
     renderSection(createSyncEngine(createFakeBackend()))
     const user = userEvent.setup()

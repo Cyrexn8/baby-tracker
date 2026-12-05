@@ -1,5 +1,6 @@
 import { vi } from 'vitest'
 import type { SyncEngine, SyncSnapshot } from '../lib/sync/engine'
+import type { SyncSignUpOutcome } from '../lib/supabase/errors'
 
 /**
  * Заглушки движка синхронизации для тестов экрана: снимок с нужным состоянием
@@ -34,9 +35,12 @@ export function stubEngine(snapshot: SyncSnapshot = makeSnapshot(), overrides: P
     start: vi.fn(),
     stop: vi.fn(),
     syncNow: vi.fn(async () => {}),
-    signUp: vi.fn(async () => {}),
+    signUp: vi.fn(async (): Promise<SyncSignUpOutcome> => 'signedIn'),
     signIn: vi.fn(async () => {}),
     signOut: vi.fn(async () => {}),
+    resetPassword: vi.fn(async () => {}),
+    resendSignUpConfirmation: vi.fn(async () => {}),
+    updatePassword: vi.fn(async () => {}),
     createFamily: vi.fn(async () => {}),
     joinFamily: vi.fn(async () => {}),
     rotateInviteCode: vi.fn(async () => {}),

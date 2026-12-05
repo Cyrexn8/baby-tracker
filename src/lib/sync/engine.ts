@@ -4,7 +4,15 @@ import { BACKUP_TABLES, reviveDates } from '../backup/backup'
 import type { BaseEntity, StoredFile } from '../db/schema'
 import { settingsRepository } from '../repositories/settings'
 import { syncStateRepository } from '../repositories/syncState'
-import { SyncError, toSyncError, type SyncAuthEvent, type SyncBackend, type SyncSession, type SyncUser } from '../supabase/errors'
+import {
+  SyncError,
+  toSyncError,
+  type SyncAuthEvent,
+  type SyncBackend,
+  type SyncSession,
+  type SyncSignUpOutcome,
+  type SyncUser,
+} from '../supabase/errors'
 import { PULL_ORDER, PUSH_ORDER, SERVER_TABLE, type SyncTable } from './tables'
 import { fromServerRow, toServerRow, validateRow, type ServerRow } from './rows'
 import { bindDevice, countPendingRows, pullFromServer, replaceWithFamilyData, type BindingDeps } from './binding'
@@ -71,9 +79,15 @@ export interface SyncEngine {
   start(): void
   stop(): void
   syncNow(): Promise<void>
-  signUp(email: string, password: string): Promise<void>
+  signUp(email: string, password: string): Promise<SyncSignUpOutcome>
   signIn(email: string, password: string): Promise<void>
   signOut(): Promise<void>
+  /** Письмо со ссылкой для сброса пароля. */
+  resetPassword(email: string): Promise<void>
+  /** Повторная отправка письма подтверждения регистрации. */
+  resendSignUpConfirmation(email: string): Promise<void>
+  /** Новый пароль для вошедшего пользователя. */
+  updatePassword(password: string): Promise<void>
   createFamily(name: string): Promise<void>
   joinFamily(code: string): Promise<void>
   /** Новый код приглашения для своей семьи. */
@@ -311,7 +325,9 @@ export function createSyncEngine(backend: SyncBackend | null, options?: SyncEngi
   }
 
   function handleAuthState(event: SyncAuthEvent, session: SyncSession | null): void {
-    if (event === 'SIGNED_IN' && session !== null && deps !== null) {
+    // PASSWORD_RECOVERY приходит вместо SIGNED_IN при переходе по ссылке сброса
+    // пароля: сессия уже выдана, пользователь тот же.
+    if ((event === 'SIGNED_IN' || event === 'PASSWORD_RECOVERY') && session !== null && deps !== null) {
       update({ user: session.user })
       void bindDevice(deps).catch((error: unknown) => {
         console.error(error)
@@ -383,11 +399,15 @@ export function createSyncEngine(backend: SyncBackend | null, options?: SyncEngi
 
   // --- Действия входа и семьи: при выключенной синхронизации ничего не делают ---
 
-  async function signUp(email: string, password: string): Promise<void> {
-    if (backend === null) return
-    const session = await backend.auth.signUp(email, password)
-    update({ user: session.user })
+  async function signUp(email: string, password: string): Promise<SyncSignUpOutcome> {
+    if (backend === null) return 'signedIn'
+    const outcome = await backend.auth.signUp(email, password)
+    // Подтверждение почты включено: пользователя ещё нет, снимок не трогаем.
+    if (outcome === 'confirmationRequired') return outcome
+    const session = await backend.auth.getSession()
+    if (session !== null) update({ user: session.user })
     await bindDevice(deps!)
+    return outcome
   }
 
   async function signIn(email: string, password: string): Promise<void> {
@@ -401,6 +421,18 @@ export function createSyncEngine(backend: SyncBackend | null, options?: SyncEngi
     if (backend === null) return
     await backend.auth.signOut()
     update({ user: null, family: null, decision: null, error: null, status: 'signedOut' })
+  }
+
+  function resetPassword(email: string): Promise<void> {
+    return requireBackend().auth.resetPasswordForEmail(email)
+  }
+
+  function resendSignUpConfirmation(email: string): Promise<void> {
+    return requireBackend().auth.resendSignUpConfirmation(email)
+  }
+
+  function updatePassword(password: string): Promise<void> {
+    return requireBackend().auth.updatePassword(password)
   }
 
   async function createFamily(name: string): Promise<void> {
@@ -479,6 +511,9 @@ export function createSyncEngine(backend: SyncBackend | null, options?: SyncEngi
     signUp,
     signIn,
     signOut,
+    resetPassword,
+    resendSignUpConfirmation,
+    updatePassword,
     createFamily,
     joinFamily,
     rotateInviteCode,

@@ -1,4 +1,11 @@
-import { SyncError, type SyncAuthEvent, type SyncBackend, type SyncSession, type SyncUser } from '../lib/supabase/errors'
+import {
+  SyncError,
+  type SyncAuthEvent,
+  type SyncBackend,
+  type SyncSession,
+  type SyncSignUpOutcome,
+  type SyncUser,
+} from '../lib/supabase/errors'
 import type { ServerRow } from '../lib/sync/rows'
 import type { ServerTable } from '../lib/sync/tables'
 import { normalizeInviteCode } from '../lib/sync/inviteCode'
@@ -25,6 +32,8 @@ export interface FakeBackend extends SyncBackend {
   putRows(familyId: string, table: ServerTable, rows: ServerRow[]): void
   /** Байты из хранилища по пути. */
   fileOf(path: string): Blob | undefined
+  /** Разослать событие входа слушателям, как это делает настоящий клиент. */
+  emitAuth(event: SyncAuthEvent, session: SyncSession | null): void
 }
 
 interface FakeUser {
@@ -105,7 +114,7 @@ export function createFakeBackend(options: { now?: () => Date } = {}): FakeBacke
       return session === null ? null : session.user
     },
 
-    async signUp(email: string, password: string) {
+    async signUp(email: string, password: string): Promise<SyncSignUpOutcome> {
       requireOnline()
       if (users.has(email)) throw new SyncError('Аккаунт с таким email уже есть — войдите', 'rejected')
       userCounter += 1
@@ -113,7 +122,8 @@ export function createFakeBackend(options: { now?: () => Date } = {}): FakeBacke
       users.set(email, { ...user, password })
       session = { user }
       emit('SIGNED_IN', session)
-      return session
+      // Подтверждение почты в подделке выключено: регистрация сразу со входом.
+      return 'signedIn'
     },
 
     async signIn(email: string, password: string) {
@@ -131,6 +141,24 @@ export function createFakeBackend(options: { now?: () => Date } = {}): FakeBacke
       requireOnline()
       session = null
       emit('SIGNED_OUT', null)
+    },
+
+    async resetPasswordForEmail(email: string) {
+      requireOnline()
+      // Есть ли такой аккаунт, сервер не раскрывает: письмо уходит в любом случае.
+      void email
+    },
+
+    async resendSignUpConfirmation(email: string) {
+      requireOnline()
+      void email
+    },
+
+    async updatePassword(password: string) {
+      requireOnline()
+      const user = currentUser()
+      const stored = users.get(user.email)
+      if (stored !== undefined) stored.password = password
     },
 
     onAuthStateChange(callback: (event: SyncAuthEvent, session: SyncSession | null) => void) {
@@ -284,6 +312,10 @@ export function createFakeBackend(options: { now?: () => Date } = {}): FakeBacke
     },
     fileOf(path: string): Blob | undefined {
       return storage.get(path)
+    },
+    emitAuth(event: SyncAuthEvent, newSession: SyncSession | null): void {
+      session = newSession
+      emit(event, session)
     },
   }
 

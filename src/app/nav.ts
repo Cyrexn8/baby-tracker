@@ -10,6 +10,7 @@ export const ROUTES = {
   foods: '/foods',
   settings: '/settings',
   welcome: '/welcome',
+  resetPassword: '/reset-password',
 } as const
 
 export interface NavItem {

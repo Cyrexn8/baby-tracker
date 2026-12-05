@@ -58,6 +58,9 @@ export function toSyncError(error: unknown): SyncError {
     if (/user already registered/i.test(message)) {
       return new SyncError('Аккаунт с таким email уже есть — войдите', 'rejected', status)
     }
+    if (code === 'email_not_confirmed' || /email not confirmed/i.test(message)) {
+      return new SyncError('Почта ещё не подтверждена — проверьте письмо', 'rejected', status)
+    }
     if (status === 429) return new SyncError('Слишком много попыток. Подождите немного', 'rejected', status)
     if (code === 'invalid_credentials' || /invalid login credentials/i.test(message)) {
       return new SyncError('Неверный email или пароль', 'auth', status)
@@ -87,7 +90,16 @@ export interface SyncSession {
 }
 
 /** События смены входа, которые обрабатывает движок. */
-export type SyncAuthEvent = 'INITIAL_SESSION' | 'SIGNED_IN' | 'SIGNED_OUT' | 'TOKEN_REFRESHED' | 'USER_UPDATED'
+export type SyncAuthEvent =
+  | 'INITIAL_SESSION'
+  | 'SIGNED_IN'
+  | 'SIGNED_OUT'
+  | 'TOKEN_REFRESHED'
+  | 'USER_UPDATED'
+  | 'PASSWORD_RECOVERY'
+
+/** Итог регистрации: сразу вошёл или аккаунт ждёт подтверждения почты. */
+export type SyncSignUpOutcome = 'signedIn' | 'confirmationRequired'
 
 /** Сервер, с которым работает движок синхронизации. Все методы при неудаче бросают SyncError, а не возвращают error. */
 export interface SyncBackend {
@@ -96,9 +108,15 @@ export interface SyncBackend {
     getSession(): Promise<SyncSession | null>
     /** Проверяет сессию на сервере; нет сети — SyncError('network'). */
     getUser(): Promise<SyncUser | null>
-    signUp(email: string, password: string): Promise<SyncSession>
+    signUp(email: string, password: string): Promise<SyncSignUpOutcome>
     signIn(email: string, password: string): Promise<SyncSession>
     signOut(): Promise<void>
+    /** Письмо со ссылкой для сброса пароля; есть ли такой аккаунт, сервер не раскрывает. */
+    resetPasswordForEmail(email: string): Promise<void>
+    /** Повторная отправка письма подтверждения регистрации. */
+    resendSignUpConfirmation(email: string): Promise<void>
+    /** Новый пароль для вошедшего (в том числе после перехода по ссылке сброса). */
+    updatePassword(password: string): Promise<void>
     /** Возвращает функцию отписки. */
     onAuthStateChange(callback: (event: SyncAuthEvent, session: SyncSession | null) => void): () => void
   }

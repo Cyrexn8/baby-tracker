@@ -49,6 +49,13 @@ describe('toSyncError', () => {
     expect(error.message).toBe('Аккаунт с таким email уже есть — войдите')
   })
 
+  it('неподтверждённая почта при входе — rejected с подсказкой проверить письмо', () => {
+    const error = toSyncError(authError(400, 'Email not confirmed', 'email_not_confirmed'))
+    expect(error.kind).toBe('rejected')
+    expect(error.message).toBe('Почта ещё не подтверждена — проверьте письмо')
+    expect(error.status).toBe(400)
+  })
+
   it('слишком много попыток — отдельный текст', () => {
     const error = toSyncError(authError(429, 'Too many requests', 'over_request_rate_limit'))
     expect(error.kind).toBe('rejected')

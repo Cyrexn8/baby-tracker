@@ -1,16 +1,24 @@
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { LogOut } from 'lucide-react'
+import { KeyRound, LogOut } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '../../components/ui/Button'
 import { Card, Section } from '../../components/ui/Card'
 import { Field } from '../../components/ui/Field'
 import { Input } from '../../components/ui/Input'
 import { SegmentedControl, type SegmentOption } from '../../components/ui/SegmentedControl'
+import { Sheet } from '../../components/ui/Sheet'
 import { useSync } from '../../lib/sync/SyncProvider'
 import type { SyncEngine } from '../../lib/sync/engine'
-import { accountFormSchema, type AccountFormValues } from './accountSchema'
+import {
+  accountFormSchema,
+  newPasswordFormSchema,
+  resetPasswordFormSchema,
+  type AccountFormValues,
+  type NewPasswordFormValues,
+  type ResetPasswordFormValues,
+} from './accountSchema'
 import { FamilySection } from './FamilySection'
 
 type AuthMode = 'signIn' | 'signUp'
@@ -19,6 +27,9 @@ const AUTH_MODES: readonly SegmentOption<AuthMode>[] = [
   { value: 'signIn', label: 'Вход' },
   { value: 'signUp', label: 'Регистрация' },
 ]
+
+/** Экраны блока входа: форма, ожидание подтверждения почты и восстановление пароля. */
+type AuthView = 'auth' | 'signUpCheck' | 'forgot' | 'forgotCheck'
 
 /**
  * «Аккаунт и синхронизация»: вход и регистрация, а после входа — строка
@@ -58,6 +69,7 @@ export function AccountSection() {
 
 function AccountRow({ engine, email }: { engine: SyncEngine; email: string }) {
   const [busy, setBusy] = useState(false)
+  const [changePasswordOpen, setChangePasswordOpen] = useState(false)
 
   const handleSignOut = async () => {
     if (busy) return
@@ -77,15 +89,225 @@ function AccountRow({ engine, email }: { engine: SyncEngine; email: string }) {
         <span className="sr-only">Вошли как </span>
         {email}
       </p>
+      <Button variant="secondary" size="sm" onClick={() => setChangePasswordOpen(true)}>
+        <KeyRound className="h-4 w-4" aria-hidden="true" />
+        Сменить пароль
+      </Button>
       <Button variant="secondary" size="sm" onClick={() => void handleSignOut()} disabled={busy}>
         <LogOut className="h-4 w-4" aria-hidden="true" />
         Выйти
       </Button>
+      <ChangePasswordSheet open={changePasswordOpen} onClose={() => setChangePasswordOpen(false)} engine={engine} />
     </Card>
   )
 }
 
+function ChangePasswordSheet({ open, onClose, engine }: { open: boolean; onClose: () => void; engine: SyncEngine }) {
+  return (
+    <Sheet open={open} onClose={onClose} title="Сменить пароль" description="Придумайте новый пароль для входа.">
+      {/* Форма живёт, только пока панель открыта: поля не хранят значения между открытиями. */}
+      {open && <ChangePasswordForm engine={engine} onClose={onClose} />}
+    </Sheet>
+  )
+}
+
+function ChangePasswordForm({ engine, onClose }: { engine: SyncEngine; onClose: () => void }) {
+  const {
+    register,
+    handleSubmit,
+    formState: { errors, isSubmitting },
+  } = useForm<NewPasswordFormValues>({ resolver: zodResolver(newPasswordFormSchema) })
+
+  const onSubmit = async (values: NewPasswordFormValues) => {
+    try {
+      await engine.updatePassword(values.password)
+      toast.success('Пароль обновлён')
+      onClose()
+    } catch (error) {
+      // У SyncError текст уже на русском — показываем как есть.
+      toast.error(error instanceof Error ? error.message : 'Не удалось сменить пароль. Попробуйте ещё раз.')
+    }
+  }
+
+  return (
+    <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-5">
+      <Field label="Новый пароль" error={errors.password?.message}>
+        {(control) => <Input {...control} {...register('password')} type="password" autoComplete="new-password" />}
+      </Field>
+      <div className="flex gap-3">
+        <Button type="button" variant="secondary" onClick={onClose} disabled={isSubmitting}>
+          Отмена
+        </Button>
+        <Button type="submit" className="flex-1" disabled={isSubmitting}>
+          {isSubmitting ? 'Сохранение…' : 'Сохранить'}
+        </Button>
+      </div>
+    </form>
+  )
+}
+
 function AuthForm({ engine }: { engine: SyncEngine }) {
+  const [view, setView] = useState<AuthView>('auth')
+  const [pendingEmail, setPendingEmail] = useState('')
+
+  if (view === 'signUpCheck') {
+    return (
+      <CheckEmailCard
+        title="Подтвердите почту"
+        text={`Мы отправили письмо на ${pendingEmail}. Перейдите по ссылке в письме, чтобы завершить регистрацию.`}
+        onResend={() => engine.resendSignUpConfirmation(pendingEmail)}
+        onBack={() => setView('auth')}
+      />
+    )
+  }
+
+  if (view === 'forgotCheck') {
+    return (
+      <CheckEmailCard
+        title="Проверьте почту"
+        text={`Мы отправили письмо на ${pendingEmail}. Перейдите по ссылке, чтобы задать новый пароль.`}
+        onResend={() => engine.resetPassword(pendingEmail)}
+        onBack={() => setView('auth')}
+      />
+    )
+  }
+
+  if (view === 'forgot') {
+    return (
+      <ForgotPasswordForm
+        engine={engine}
+        onSent={(email) => {
+          setPendingEmail(email)
+          setView('forgotCheck')
+        }}
+        onBack={() => setView('auth')}
+      />
+    )
+  }
+
+  return (
+    <SignInUpForm
+      engine={engine}
+      onForgot={() => setView('forgot')}
+      onConfirmationRequired={(email) => {
+        setPendingEmail(email)
+        setView('signUpCheck')
+      }}
+    />
+  )
+}
+
+/**
+ * Карточка «идите в почту»: после регистрации с включённым подтверждением
+ * и после отправки письма сброса. Повторная отправка — тот же запрос, что
+ * и в первый раз.
+ */
+function CheckEmailCard({
+  title,
+  text,
+  onResend,
+  onBack,
+}: {
+  title: string
+  text: string
+  onResend: () => Promise<void>
+  onBack: () => void
+}) {
+  const [busy, setBusy] = useState(false)
+
+  const handleResend = async () => {
+    if (busy) return
+    setBusy(true)
+    try {
+      await onResend()
+      toast.success('Письмо отправлено ещё раз')
+    } catch (error) {
+      // У SyncError текст уже на русском — показываем как есть.
+      toast.error(error instanceof Error ? error.message : 'Не удалось отправить письмо. Попробуйте ещё раз.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Card className="space-y-4">
+      <p className="text-sm">
+        <span className="block font-bold">{title}</span>
+        {text}
+      </p>
+      <div className="flex flex-col gap-2">
+        <Button variant="secondary" onClick={() => void handleResend()} disabled={busy}>
+          {busy ? 'Отправляем…' : 'Отправить письмо ещё раз'}
+        </Button>
+        <Button variant="ghost" onClick={onBack}>
+          Вернуться ко входу
+        </Button>
+      </div>
+    </Card>
+  )
+}
+
+function ForgotPasswordForm({
+  engine,
+  onSent,
+  onBack,
+}: {
+  engine: SyncEngine
+  onSent: (email: string) => void
+  onBack: () => void
+}) {
+  const {
+    register,
+    handleSubmit,
+    formState: { errors, isSubmitting },
+  } = useForm<ResetPasswordFormValues>({ resolver: zodResolver(resetPasswordFormSchema) })
+
+  const onSubmit = async (values: ResetPasswordFormValues) => {
+    try {
+      await engine.resetPassword(values.email)
+      onSent(values.email)
+    } catch (error) {
+      // У SyncError текст уже на русском — показываем как есть.
+      toast.error(error instanceof Error ? error.message : 'Не удалось отправить письмо. Попробуйте ещё раз.')
+    }
+  }
+
+  return (
+    <Card>
+      <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
+        <p className="text-sm text-fg-muted">Введите email — пришлём ссылку для сброса пароля.</p>
+        <Field label="Email" error={errors.email?.message}>
+          {(control) => (
+            <Input
+              {...control}
+              {...register('email')}
+              type="email"
+              inputMode="email"
+              autoComplete="email"
+              placeholder="naprimer@mail.ru"
+            />
+          )}
+        </Field>
+        <Button type="submit" className="w-full" disabled={isSubmitting}>
+          {isSubmitting ? 'Отправляем…' : 'Отправить ссылку для сброса'}
+        </Button>
+        <Button type="button" variant="ghost" className="w-full" onClick={onBack}>
+          Вернуться ко входу
+        </Button>
+      </form>
+    </Card>
+  )
+}
+
+function SignInUpForm({
+  engine,
+  onForgot,
+  onConfirmationRequired,
+}: {
+  engine: SyncEngine
+  onForgot: () => void
+  onConfirmationRequired: (email: string) => void
+}) {
   const [mode, setMode] = useState<AuthMode>('signIn')
   const {
     register,
@@ -95,7 +317,16 @@ function AuthForm({ engine }: { engine: SyncEngine }) {
 
   const onSubmit = async (values: AccountFormValues) => {
     try {
-      await (mode === 'signIn' ? engine.signIn(values.email, values.password) : engine.signUp(values.email, values.password))
+      if (mode === 'signIn') {
+        await engine.signIn(values.email, values.password)
+      } else {
+        const outcome = await engine.signUp(values.email, values.password)
+        // Подтверждение почты включено: входа не будет, пока не открыта ссылка из письма.
+        if (outcome === 'confirmationRequired') {
+          onConfirmationRequired(values.email)
+          return
+        }
+      }
       // Успех виден без сообщения: снимок движка меняется, форма сменяется разделом семьи.
     } catch (error) {
       // У SyncError текст уже на русском — показываем как есть.
@@ -134,9 +365,13 @@ function AuthForm({ engine }: { engine: SyncEngine }) {
             {isSubmitting ? 'Отправляем…' : mode === 'signIn' ? 'Войти' : 'Создать аккаунт'}
           </Button>
         </form>
-        <p className="mt-4 text-xs text-fg-muted">
-          Забыли пароль? Создайте новый аккаунт и присоединитесь к семье по коду приглашения — данные не потеряются.
-        </p>
+        {mode === 'signIn' && (
+          <div className="mt-3 text-center">
+            <Button variant="ghost" size="sm" onClick={onForgot}>
+              Забыли пароль?
+            </Button>
+          </div>
+        )}
       </Card>
     </div>
   )

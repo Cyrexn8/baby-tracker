@@ -425,6 +425,43 @@ describe('engine', () => {
     expect(engine.getSnapshot().user?.email).toBe('a@x.ru')
   })
 
+  it('signUp при включённом подтверждении почты: confirmationRequired, пользователя в снимке нет', async () => {
+    const backend = createFakeBackend()
+    // Письмо-подтверждение включено на сервере: сессии при регистрации не выдаётся.
+    backend.auth.signUp = async () => 'confirmationRequired'
+    const engine = makeEngine(backend)
+
+    const outcome = await engine.signUp('a@x.ru', PASSWORD)
+
+    expect(outcome).toBe('confirmationRequired')
+    expect(engine.getSnapshot().user).toBeNull()
+  })
+
+  it('переход по ссылке сброса пароля (PASSWORD_RECOVERY): пользователь установлен', async () => {
+    const backend = createFakeBackend()
+    // Привязка уйдёт в pending из-за сети, но пользователя это не трогает.
+    backend.offline = true
+    const engine = makeEngine(backend)
+    engine.start()
+    await waitStatus(engine, 'signedOut')
+
+    backend.emitAuth('PASSWORD_RECOVERY', { user: { id: 'user-9', email: 'a@x.ru' } })
+
+    expect(engine.getSnapshot().user?.email).toBe('a@x.ru')
+  })
+
+  it('updatePassword доходит до backend: вход со старым паролем больше не работает', async () => {
+    const backend = createFakeBackend()
+    const engine = makeEngine(backend)
+    await engine.signUp('a@x.ru', PASSWORD)
+
+    await engine.updatePassword('parol-2')
+
+    await expect(engine.signIn('a@x.ru', PASSWORD)).rejects.toThrow('Неверный email или пароль')
+    await engine.signIn('a@x.ru', 'parol-2')
+    expect(engine.getSnapshot().user?.email).toBe('a@x.ru')
+  })
+
   it('вход без семьи — статус noFamily', async () => {
     const backend = createFakeBackend()
     const engine = makeEngine(backend)

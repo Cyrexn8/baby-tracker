@@ -1,7 +1,16 @@
 import { createClient, type Session, type SupabaseClient } from '@supabase/supabase-js'
+import { authRedirectUrl } from '../base'
+import { ROUTES } from '../../app/nav'
 import type { ServerRow } from '../sync/rows'
 import { STORAGE_BUCKET } from '../sync/tables'
-import { SyncError, toSyncError, type SyncAuthEvent, type SyncBackend, type SyncSession, type SyncUser } from './errors'
+import {
+  SyncError,
+  toSyncError,
+  type SyncAuthEvent,
+  type SyncBackend,
+  type SyncSession,
+  type SyncUser,
+} from './errors'
 
 /**
  * Точка входа на сервер Supabase. Переменные окружения не заданы — приложение
@@ -84,10 +93,50 @@ function createBackend(client: SupabaseClient): SyncBackend {
 
       async signUp(email, password) {
         try {
-          const { data, error } = await client.auth.signUp({ email, password })
+          const { data, error } = await client.auth.signUp({
+            email,
+            password,
+            // Куда вернуться по ссылке из письма подтверждения.
+            options: { emailRedirectTo: authRedirectUrl('/') },
+          })
           if (error) throw error
-          if (!data.session) throw new SyncError('Аккаунт создан, но вход ещё не подтверждён по почте', 'rejected')
-          return toSyncSession(data.session)
+          // Подтверждение почты включено: сессии нет — ждём переход по ссылке из письма.
+          if (!data.session) return 'confirmationRequired'
+          return 'signedIn'
+        } catch (error) {
+          throw toSyncError(error)
+        }
+      },
+
+      async resetPasswordForEmail(email) {
+        try {
+          const { error } = await client.auth.resetPasswordForEmail(email, {
+            // Ссылка из письма ведёт на страницу сброса пароля приложения.
+            redirectTo: authRedirectUrl(ROUTES.resetPassword),
+          })
+          if (error) throw error
+        } catch (error) {
+          throw toSyncError(error)
+        }
+      },
+
+      async resendSignUpConfirmation(email) {
+        try {
+          const { error } = await client.auth.resend({
+            type: 'signup',
+            email,
+            options: { emailRedirectTo: authRedirectUrl('/') },
+          })
+          if (error) throw error
+        } catch (error) {
+          throw toSyncError(error)
+        }
+      },
+
+      async updatePassword(password) {
+        try {
+          const { error } = await client.auth.updateUser({ password })
+          if (error) throw error
         } catch (error) {
           throw toSyncError(error)
         }

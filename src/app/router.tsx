@@ -10,6 +10,7 @@ import { MilestonesPage } from '../features/milestones/MilestonesPage'
 import { RemindersPage } from '../features/reminders/RemindersPage'
 import { FoodsPage } from '../features/foods/FoodsPage'
 import { HistoryPage } from '../features/history/HistoryPage'
+import { ResetPasswordPage } from '../features/settings/ResetPasswordPage'
 
 /**
  * Страницам «Рост» и «События» нужен активный ребёнок: id — для записей,
@@ -36,6 +37,8 @@ export const router = createBrowserRouter(
       errorElement: <ErrorPage />,
       children: [
         { path: ROUTES.welcome, element: <OnboardingPage /> },
+        // Ссылка из письма сброса пароля: работает и без шапки, и без детей.
+        { path: ROUTES.resetPassword, element: <ResetPasswordPage /> },
         {
           element: <AppLayout />,
           children: [
